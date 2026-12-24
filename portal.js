@@ -1,4 +1,5 @@
 (() => {
+  if (window.top !== window.self) { document.body.textContent = "Please open this page directly."; return; } // no embedding in other sites
   const cfg = window.PORTAL, $ = id => document.getElementById(id);
   const TYPES = ["Change wording", "Change the design", "Add or swap a picture", "Something is broken", "Email, domain or IT help", "Question or idea"];
   const MAX_FILES = 6, KEY = "portal-code", DRAFT = "portal-draft";
