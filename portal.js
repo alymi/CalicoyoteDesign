@@ -5,7 +5,8 @@
   const MAX_FILES = 6, KEY = "portal-code", DRAFT = "portal-draft";
   let code = "", shots = [], requestToken = "";
 
-  // Demo backend: used only while config.endpoint is empty. Nothing leaves the browser.
+  // Demo backend: only ever on the developer's own computer, so a real client can never get a pretend "sent".
+  const DEMO = ["127.0.0.1", "localhost"].includes(location.hostname);
   const demo = { n: 2, items: [
     { id: "R-0002", date: "2026-12-22", title: "Swap the photo on the About page", status: "Ready for your review", reply: "The new photo is in place. Let me know if you'd like it cropped differently." },
     { id: "R-0001", date: "2026-12-18", title: "Update the phone number", status: "Done", reply: "" }] };
@@ -18,7 +19,8 @@
   };
 
   async function call(body) {
-    if (!cfg.endpoint) return demoCall(body);
+    if (DEMO) return demoCall(body);
+    if (!cfg.endpoint) throw new Error("not connected");
     // A plain-text body avoids a CORS preflight, which Apps Script cannot answer.
     const r = await fetch(cfg.endpoint, { method: "POST", body: JSON.stringify({ code, ...body }) });
     if (!r.ok) throw new Error("HTTP " + r.status);
@@ -158,7 +160,7 @@
 
   /* start: an invite link carries the code after # */
   $("studio").textContent = cfg.studio; document.title = cfg.studio;
-  if (!cfg.endpoint) $("tagline").textContent = "Demo: nothing is sent";
+  if (DEMO) $("tagline").textContent = "Demo: nothing is sent";
   const fromLink = decodeURIComponent(location.hash.slice(1));
   const start = fromLink || store.get(KEY);
   if (start) open(start).then(ok => { if (!ok) $("gate").hidden = false; }).catch(() => { $("gate").hidden = false; $("gateMsg").textContent = "Couldn't connect. Please try again in a minute."; $("code").value = start; });
