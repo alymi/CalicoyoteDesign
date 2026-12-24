@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Client Portal</title>
+<link rel="icon" href="icon.svg">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#a9dcf2">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Coyote Creates">
+<link rel="stylesheet" href="portal.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="brand"><p><strong id="studio"></strong> <b id="site"></b></p><span id="tagline">Your website, looked after</span></div>
+  <p id="hello" class="hello" hidden></p>
+</header>
+
+<main id="main">
+  <section id="gate" class="panel" hidden>
+    <h1>Welcome</h1>
+    <p>Paste your invitation link or access code.</p>
+    <form id="gateForm">
+      <label for="code">Access code</label>
+      <input id="code" autocomplete="off" autocapitalize="off" spellcheck="false" required>
+      <p id="gateMsg" class="msg" role="alert"></p>
+      <button class="btn">Open my portal</button>
+    </form>
+  </section>
+
+  <div id="app" hidden>
+    <div class="tabs" role="tablist" aria-label="Portal sections">
+      <button role="tab" id="tabNew" aria-controls="paneNew" aria-selected="true">New request</button>
+      <button role="tab" id="tabList" aria-controls="paneList" aria-selected="false" tabindex="-1">My requests <span id="count" class="count" hidden></span></button>
+    </div>
+
+    <section id="paneNew" class="panel" role="tabpanel" aria-labelledby="tabNew">
+      <form id="reqForm" novalidate>
+        <h1>What can I help with?</h1>
+        <fieldset>
+          <legend>Type of request</legend>
+          <div id="types" class="types"></div>
+        </fieldset>
+        <div class="row">
+          <div><label for="page">Where is it?</label><select id="page"></select></div>
+          <div><label for="when">How soon?</label>
+            <select id="when"><option>Whenever you can</option><option>This week</option><option>Urgent: something is broken</option></select></div>
+        </div>
+        <label for="title">Short title</label>
+        <input id="title" maxlength="100" placeholder="Make the header picture bigger">
+        <label for="details">What would you like to see?</label>
+        <textarea id="details" rows="6" maxlength="5000" placeholder="Describe it in your own words. If you want specific wording, type it exactly as it should appear."></textarea>
+        <span class="label" id="shotLabel">Pictures or screenshots <em>(optional, up to 6)</em></span>
+        <div id="drop" class="drop">
+          <input id="files" type="file" accept="image/*" multiple aria-labelledby="shotLabel">
+          <label for="files" class="btn small">Choose pictures</label>
+          <p>or drag them here, or paste a screenshot</p>
+        </div>
+        <ul id="thumbs" class="thumbs"></ul>
+        <p class="note"><strong>Please keep private information out.</strong> No passwords, card numbers, or customer or patient details, including in screenshots.</p>
+        <p id="formMsg" class="msg" role="alert"></p>
+        <button id="send" class="btn">Send request</button>
+      </form>
+      <div id="done" class="done" hidden tabindex="-1">
+        <h1>Got it, thank you!</h1>
+        <p>Your request number is <strong id="doneId"></strong>. You can follow it under My requests.</p>
+        <button id="another" class="btn">Send another</button>
+      </div>
+    </section>
+
+    <section id="paneList" class="panel" role="tabpanel" aria-labelledby="tabList" hidden>
+      <div class="listhead"><h1>My requests</h1><button id="refresh" class="btn small">Refresh</button></div>
+      <p id="listMsg" class="msg" role="status"></p>
+      <ul id="list" class="list"></ul>
+    </section>
+    <section id="install" class="install" hidden>
+      <img src="icon.svg" alt="" width="60" height="60">
+      <div><h2>Keep this on your phone</h2><p id="installHow"></p><button id="installBtn" class="btn small" hidden>Install app</button></div>
+    </section>
+  </div>
+</main>
+<script src="config.js"></script>
+<script src="portal.js"></script>
+</body>
+</html>
