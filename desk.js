@@ -35,7 +35,7 @@ window.PortalDesk = ({ openAs, $, el, call, show, trail, talk, uploader, state, 
         d.style.paddingTop = "12px"; d.append(el("b", "", nameOf(c)), ...(nameOf(c) !== c.name ? [el("small", "", c.name)] : []), el("small", "", !c.said ? "Hasn't said which website yet" : c.said.none ? "Has no website yet" : `Says: ${c.said.site}` + (c.said.host ? ` (${c.said.host})` : "") + (c.match ? "" : ". Not set up here yet.")));
         d.append(el("small", "", c.signed ? `Signed the agreement on ${c.signed}` : "Hasn't signed the agreement yet"));
         if (c.match) d.append(el("small", "", `This email isn't on file for ${bare(c.match)}. Check it's really them first.`));
-        pick.append(new Option("Choose a website", ""), ...sites.map(s => new Option(bare(s), s)));
+        pick.append(new Option("Choose a website", ""), ...sites.map(s => { const n = places?.find(p => same(p.url, s))?.names[0]; return new Option(n ? `${n} (${bare(s)})` : bare(s), s); }));
         b.onclick = async () => { if (!pick.value) return pick.focus(); b.disabled = true; let t = "That didn't go through. Please try again."; try { const x = await call({ action: "connect", client: c.name, site: pick.value }); if (x.ok) { b.blur(); await load(); $("deskMsg").textContent = `Connected${x.mailed ? ", and I emailed them" : ""}.` + (x.started ? ` ${x.started} waiting ${x.started > 1 ? "requests" : "request"} started.` : ""); return; } } catch {} m.textContent = t; b.disabled = false; };
         r.append(pick, b); li.append(d, r, m); return li; }));
     }

@@ -146,7 +146,7 @@
     if (!r.ok) { session = ""; return false; }
     document.body.classList.toggle("asThem", !!r.acting); $("acting").hidden = !r.acting; if (r.acting) $("actingText").textContent = `${r.brand || r.name}'s portal`;
     store.set(KEY, key); if (r.device) store.set("portal-device", r.device);
-    const site = (r.site || "").replace(/^https?:\/\//, ""); nameTop(r.dev ? "Studio" : r.brand || site || "My account", !!r.dev); if (site && !r.dev) document.title = cfg.studio + ": " + (r.brand || site);
+    const site = (r.site || "").replace(/^https?:\/\//, ""); nameTop(r.dev ? "Admin View" : r.brand || site || "My account", !!r.dev); if (site && !r.dev) document.title = cfg.studio + ": " + (r.brand || site);
     history.replaceState({ name: r.dev ? "desk" : "home" }, "");
     if (r.dev) { desk = deskKit = deskKit || window.PortalDesk({ openAs, $, el, call, show, trail, talk, uploader, state, showPics, livePage, drawMail }); show("desk", false); desk.load(); return true; }
     desk = null; views = r.views || {}; pages = r.pages; pageCat = "";
