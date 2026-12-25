@@ -211,16 +211,31 @@
   /* approving a sign-in: the client approves on their own phone; this only agrees the moment. Never a password or code. */
   // One entry per sign-in plugin: what they see when asked, then after they tap.
   const KIND = {
-    invite: n => ({ title: `Can you add me to ${n}?`, say: "Then I use my own login, and never need yours.", yes: "I did it", after: "Thank you! Checking now", then: "I'll take it from here.", link: 1 }),
+    request: n => ({ title: `Say yes to ${n}`, say: `Open the email from ${n} and say yes. That's all.`, yes: "I said yes", after: "Thank you! Checking now", then: "I'll take it from here." }),
+    invite: n => ({ title: `Can you add me to ${n}?`, say: "I'll show you one small step at a time.", yes: "I did it", after: "Thank you! Checking now", then: "I'll take it from here.", link: 1 }),
     approve: n => ({ title: `Approve a ${n} sign-in?`, say: "Have your phone handy, then tap below.", yes: "I'm ready", after: "Watch your phone", then: `${n} will ask if it's you. Approve it there. Never share a code with anyone, including here.` }),
     number: n => ({ title: `Approve a ${n} sign-in?`, say: `Have your phone handy. ${n} will ask you to match a number, and I'll show it here.`, yes: "I'm ready", after: "Your number is coming", then: "Keep this open. The number shows here in a moment." }),
     code: n => ({ title: `Can you sign in to ${n}?`, say: `${n} may send you a code. Type it only on ${n}'s own page. I never need it.`, yes: "I did it", after: "Thank you! Checking now", then: "I'll take it from here.", link: 1 }),
     passkey: n => ({ title: `Can you sign in to ${n}?`, say: "This one uses your fingerprint, face or security key, so only you can do it.", yes: "I did it", after: "Thank you! Checking now", then: "I'll take it from here.", link: 1 }) };
+  // Adding a helper: one small step on the screen at a time. The place is kept if the phone reloads the page.
+  let at = 0; const place = v => { try { if (v === undefined) return Number(sessionStorage.getItem("at " + ask.id)) || 0; sessionStorage.setItem("at " + ask.id, v); } catch {} return 0; };
+  const guided = () => ask?.how === "invite" && ask.status === "Asked" && ask.steps?.length > 0;
+  function drawStep() {
+    const steps = ask.steps, link = /^https:\/\//.test(ask.link || ""); if (!link && !at) at = 1; at = Math.min(at, steps.length);
+    const first = !at, step = first ? "" : steps[at - 1], mail = step.match(/\S+@\S+\.\w+/)?.[0] || "";
+    $("askTitle").textContent = first ? `Can you add me to ${ask.service}?` : `Step ${at} of ${steps.length}`;
+    $("askText").textContent = first ? ask.why : mail ? step.replace(mail, "").trim() : step; $("askHow").hidden = !first; $("askSteps").hidden = true;
+    $("askCopy").hidden = !mail; $("askCopy").textContent = mail; $("askCopy").dataset.mail = mail; $("askCopied").textContent = mail ? "Tap it to copy" : "";
+    $("askLink").hidden = !link; if (link) $("askLink").href = ask.link; $("askLink").className = first ? "btn" : "link"; $("askLink").textContent = first ? "Open " + ask.service : `Back to ${ask.service}`;
+    $("askYes").hidden = first; $("askYes").textContent = at < steps.length ? "Next" : "I did it";
+  }
+  $("askLink").onclick = () => { if (guided() && !at) { at = 1; place(1); setTimeout(drawStep, 300); } };
+  $("askCopy").onclick = async () => { try { await navigator.clipboard.writeText($("askCopy").dataset.mail); $("askCopied").textContent = "Copied. Now paste it there."; } catch { $("askCopied").textContent = "Press and hold it to copy."; } };
   let ask = null, askTimer = 0; const pace = () => ask?.status === "Ready" && ask.how === "number" ? 2500 : 8000;
   function drawAsk(list) {
     const was = ask; ask = list.find(a => a.status === "Ready") || list.find(a => a.status === "Asked") || null; clearTimeout(askTimer);
     if (ask && was && ask.id === was.id && ask.status === was.status && ask.how === was.how && (ask.number || "") === (was.number || "")) { askTimer = setTimeout(checkAsk, pace()); return; } // unchanged: don't disturb screen readers
-    $("askMsg").textContent = ""; $("askSteps").hidden = $("askLink").hidden = $("askNumber").hidden = true; $("askYes").hidden = $("askNo").hidden = !ask || ask.status === "Ready";
+    $("askMsg").textContent = ""; $("askSteps").hidden = $("askLink").hidden = $("askNumber").hidden = $("askCopy").hidden = true; $("askCopied").textContent = ""; $("askLink").className = "link"; $("askYes").hidden = $("askNo").hidden = !ask || ask.status === "Ready";
     if (!ask) {
       $("askHow").hidden = true;
       if (was?.status !== "Ready") { $("ask").hidden = true; return; }
@@ -237,6 +252,7 @@
     $("askSteps").replaceChildren(...(ask.steps || []).map(x => el("li", "", x))); $("askSteps").hidden = ready || !ask.steps?.length;
     const link = !ready && k.link && /^https:\/\//.test(ask.link || ""); $("askLink").hidden = !link; if (link) { $("askLink").href = ask.link; $("askLink").textContent = "Open " + n; }
     $("askYes").textContent = k.yes;
+    if (guided()) { at = place(); drawStep(); }
     askTimer = setTimeout(checkAsk, pace());
   }
   async function checkAsk() {
@@ -250,7 +266,7 @@
     catch { $("askMsg").textContent = "That didn't go through. Please try again."; }
     $("askYes").disabled = $("askNo").disabled = false;
   }
-  $("askYes").onclick = () => answerAsk(true); $("askNo").onclick = () => answerAsk(false);
+  $("askYes").onclick = () => { if (guided() && at < ask.steps.length) { place(++at); drawStep(); return; } answerAsk(true); }; $("askNo").onclick = () => answerAsk(false);
   document.addEventListener("visibilitychange", () => { if (document.hidden || !session) return; if (desk) desk.load(); else if (!$("home").hidden || !$("one").hidden || !$("mail").hidden) loadList(); });
 
   /* one request */

@@ -96,7 +96,7 @@ window.PortalDesk = ({ $, el, call, show, trail, talk, uploader, state, showPics
     if (!$("askWhat").value.trim() || !$("askWhy").value.trim()) { m.textContent = "Please fill in the service and why."; return; }
     $("askSend").disabled = true;
     try { const r = await call({ action: "ask", client: $("askWho").value, service: $("askWhat").value, why: $("askWhy").value, how: $("askHowPick").value });
-      if (r.ok) { $("askWhat").value = $("askWhy").value = $("askHowPick").value = ""; m.className = "msg soft"; m.textContent = "Asked. You'll get an email when they're ready."; load(); }
+      if (r.ok) { $("askWhat").value = $("askWhy").value = $("askHowPick").value = ""; m.className = "msg soft"; m.textContent = r.how === "request" ? "Asked. Make sure you requested access at that service too." : "Asked. You'll get an email when they're ready."; load(); }
       else m.textContent = r.error === "open" ? "You already asked for that one." : r.error === "busy" ? "That's today's limit for this client." : "That didn't go through."; }
     catch { m.textContent = "That didn't go through. Please try again in a minute."; }
     $("askSend").disabled = false;
