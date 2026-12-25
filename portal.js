@@ -397,7 +397,7 @@
     let turn = 0;
     $("tabs").replaceChildren(...tabs.map(([name, make]) => { const b = el("button", "", name); b.type = "button";
       b.onclick = async () => { const mine = ++turn; [...$("tabs").children].forEach(x => x.setAttribute("aria-pressed", x === b));
-        const node = await make(); if (mine !== turn || current?.id !== id) return; pane.replaceChildren(node); pane.scrollTop = name === "See it" && r.y ? Math.max(0, r.y * pane.clientWidth / PAGE_W - pane.clientHeight * .55) : 0; };
+        const node = await make(); if (node.decode) await node.decode().catch(() => 0); if (mine !== turn || current?.id !== id) return; pane.replaceChildren(node); pane.scrollTop = name === "See it" && r.y ? Math.max(0, r.y * pane.clientWidth / PAGE_W - pane.clientHeight * .55) : node.decode ? Math.max(0, (pane.scrollHeight - pane.clientHeight) / 2) : 0; }; // pictures are taken with the changed spot in the middle
       return b; }));
     $("tabs").firstChild.click();
   }
@@ -466,7 +466,7 @@
   /* one request */
   const showPics = (box, id, kind, btn) => async () => {
     btn.disabled = true;
-    try { const a = await call({ action: "shots", id, kind }); if (!a.ok) throw 0; const got = Object.keys(a.shots).sort(); box.replaceChildren(...got.map(k => { const im = new Image(); im.src = a.shots[k]; im.alt = k; return im; })); btn.hidden = true; if (!got.length) box.textContent = "The pictures arrived by email."; }
+    try { const a = await call({ action: "shots", id, kind }); if (!a.ok) throw 0; const rank = k => /before/.test(k) ? 0 : 1, got = Object.keys(a.shots).sort((x, y) => rank(x) - rank(y) || (x < y ? -1 : 1)); box.replaceChildren(...got.flatMap(k => { const im = new Image(), side = /before|after/.exec(k); im.src = a.shots[k]; im.alt = side ? (side[0] === "before" ? "Before the change" : "After the change") : k; return side ? [el("p", "cap", side[0] === "before" ? "Before" : "After"), im] : [im]; })); btn.hidden = true; if (!got.length) box.textContent = "The pictures arrived by email."; }
     catch { box.textContent = "Couldn't load the pictures. Please try again in a minute."; }
     btn.disabled = false;
   };
