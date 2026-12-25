@@ -1,21 +1,22 @@
 /* The studio screen: the developer's side of the portal. It opens only when the backend says the signed-in address is the developer's. */
 window.PortalDesk = ({ openAs, $, el, call, show, trail, talk, uploader, state, showPics, livePage, drawMail }) => {
   const SAY = { "Received": "New", "In progress": "In progress", "Needs your answer": "Waiting for an answer", "Ready for your review": "Waiting for a yes", "Approved": "Approved: put it live", "Done": "Finished" };
+  const link = (t, u) => { const a = el("a", "", t); a.href = u; a.target = "_blank"; a.rel = "noopener noreferrer"; return a; };
   const bare = u => u.replace(/^https?:\/\//, "");
   const WAITING = ["Needs your answer", "Ready for your review"];
-  let items = [], clients = [], loose = [], sites = [], asks = [], mails = [], places = [], canRemove = false, nobody = 0, site = null, job = null, drawn = "", held = {}, timer = 0, loaded = false, armed = 0;
+  let items = [], clients = [], loose = [], sites = [], asks = [], mails = [], places = [], canRemove = false, nobody = 0, site = null, job = null, drawn = "", held = {}, timer = 0, loaded = false, armed = 0, publish = "", openCard = "", looseDrawn = "", tidied = false;
   const before = uploader("beforeFile", "beforeThumb", "jobMsg", 1), after = uploader("afterFile", "afterThumb", "jobMsg", 1);
 
   async function load() {
     clearTimeout(timer); timer = setTimeout(() => document.hidden ? 0 : load(), 45000);
     if (!loaded) $("deskMsg").textContent = "Loading\u2026";
-    try { const r = await call({ action: "board" }); if (!r.ok) throw 0; ({ items, clients, asks } = r); sites = r.sites || []; loose = r.loose || []; mails = r.messages || []; places = r.places || null; canRemove = !!r.canRemove; nobody = r.nobody || 0; loaded = true; drawBoard(r.services || []); drawMail(); }
+    try { const r = await call({ action: "board" }); if (!r.ok) throw 0; ({ items, clients, asks } = r); sites = r.sites || []; loose = r.cards || (r.loose || []).map(text => ({ act: "", to: "", text })); publish = r.publish || ""; mails = r.messages || []; places = r.places || null; canRemove = !!r.canRemove; nobody = r.nobody || 0; loaded = true; drawBoard(r.services || []); drawMail(); if (!tidied) { tidied = true; tidy(); } }
     catch { $("deskMsg").textContent = "Couldn't load. Please try again in a minute."; }
   }
   const calls = n => clients.find(c => c.name === n)?.display || n;
   const nameOf = c => c.display || c.business?.name || c.name;
   function drawBoard(services) {
-    $("deskLoose").hidden = !loose.length; $("deskLooseList").replaceChildren(...loose.map(x => el("li", "", x))); if ($("looseClear").disabled || !twice.on("looseClear")) twice("looseClear", "Clear what belongs to nobody", "Tap again to delete it for good", nobody > 0, "deskMsg", () => ({ action: "removenobody" }), "Cleared.");
+    $("deskLoose").hidden = !loose.length; drawLoose(); if ($("looseClear").disabled || !twice.on("looseClear")) twice("looseClear", "Clear what belongs to nobody", "Tap again to delete it for good", nobody > 0, "deskMsg", () => ({ action: "removenobody" }), "Cleared.");
     const row = i => { const li = el("li", WAITING.includes(i.status) || i.status === "Done" ? "" : "ready"), b = el("button"), d = el("div"), s = el("small", "", calls(i.client) + " \u00b7 " + (SAY[i.status] || i.status));
       if (/^urgent/i.test(i.when) && i.status !== "Done") s.prepend(el("b", "urgent", "Urgent \u00b7 "));
       d.append(el("b", "", i.title), s); b.append(d, trail(state(i).k)); b.onclick = () => show("job", true, i.id); li.append(b); return li; };
@@ -52,6 +53,30 @@ window.PortalDesk = ({ openAs, $, el, call, show, trail, talk, uploader, state, 
     $("services").replaceChildren(...services.map(x => new Option(x)));
   }
 
+  /* loose ends: each one is a card. Tap it to see what fixes it. Agents already took care of the ones that need no decision. */
+  const FIX = { agent: ["Ask an agent", "An agent will work on it and save a draft for you to check."], idle: ["Ask an agent", "It is marked in progress, but nobody is working on it. Ignore this if you are doing it yourself."], redo: ["Ask an agent to redo it", "An agent will make the change again and save a new draft. The client approves the new one."], pages: ["Fix it", "This copies the page list from the website's entry."], unlink: ["Unlink it", "The sign-in step stays. Only the wrong link goes."],
+    research: ["Ask an agent", "An agent finds out how it is connected. You check that before any client sees it."], newservice: ["Add it for everyone", "An agent found this. Open the page and check it is the real one. Then every client can connect it."],
+    person: ["Open their page", "Change this in the Sheet: agents never rename people or move emails."], addsite: ["Add this website", "Add it to your list and they are linked again."], connect: ["Go to Connect a website", "Choose their website there. The request then starts by itself."], clear: ["Show me the button", "Nobody owns this any more. \"Clear what belongs to nobody\" deletes it for good, so it needs you."] };
+  function drawLoose(force) {
+    const now = JSON.stringify(loose); if (now === looseDrawn && !force && $("deskLooseList").children.length === loose.length) return; looseDrawn = now;
+    $("deskLooseList").replaceChildren(...loose.map((x, n) => { const key = x.act + "|" + x.to + "|" + x.text, li = el("li", "looseCard"), top = el("button", "looseTop"), box = el("div", "looseBox"), f = FIX[x.act], id = "loose-" + n; top.type = "button"; box.id = id;
+      top.append(el("b", "", x.text), el("small", "", x.busy ? "An agent is on it" : f ? f[0] : "")); box.hidden = openCard !== key; top.setAttribute("aria-expanded", !box.hidden); top.setAttribute("aria-controls", id); li.append(top, box);
+      top.onclick = () => { openCard = box.hidden ? key : ""; $("deskLooseList").querySelectorAll(".looseBox").forEach(b => { b.hidden = b !== box || !openCard; b.previousSibling.setAttribute("aria-expanded", !b.hidden); }); };
+      if (!f) return li; const go = el("button", "btn small", x.busy ? "Working on it\u2026" : f[0]), m = el("p", "msg"); go.type = "button"; go.disabled = !!x.busy; m.setAttribute("role", "status"); box.append(el("p", "", f[1]), ...(x.more || []).map(t => el("p", "looseMore", t)), go, m); if (x.link) { const a = link(bare(x.link), x.link); a.classList.add("looseLink"); go.before(a); } go.onclick = () => fixIt(x, go, m);
+      if (["agent", "idle", "redo"].includes(x.act)) { const o = el("button", "link", "Open the request"); o.type = "button"; o.onclick = () => show("job", true, x.to); box.append(o); }
+      if (["research", "newservice"].includes(x.act) && !x.busy) { const o = el("button", "link", "No, put it away"); o.type = "button"; o.onclick = () => fixIt(x, o, m, true); box.append(o); }
+      return li; }));
+  }
+  async function fixIt(x, go, m, no) {
+    if (x.act === "person") return show("person", true, x.to);
+    if (x.act === "addsite") { show("web", true, ""); $("webUrl").value = $("webStart").value = x.to; return $("webName").focus(); }
+    if (x.act === "connect" || x.act === "clear") { const t = $(x.act === "connect" ? "deskNew" : "looseClear"); t.scrollIntoView({ block: "center" }); return (t.querySelector?.("select") || t).focus({ preventScroll: true }); }
+    go.disabled = true; m.className = "msg soft"; m.textContent = "One moment\u2026"; let t = "That didn't go through. Please try again in a minute.";
+    try { const r = await call(no || x.act === "newservice" ? { action: "service", id: x.to, yes: !no, link: x.link || "" } : { action: "fix", act: x.act, to: x.to }); if (r.ok) { openCard = ""; await load(); $("deskMsg").textContent = r.started ? "An agent is on it. You'll get an email when there is something to check." : no ? "Put away." : x.act === "newservice" ? "Added for everyone." + (r.mailed ? " I emailed them." : "") : "Fixed."; return; } if (r.error === "start") t = "The agent didn't start. It may have reached today's limit."; if (r.error === "missing") { await load(); $("deskMsg").textContent = "That one is already sorted."; return; } } catch {}
+    m.className = "msg"; m.textContent = t; go.disabled = false;
+  }
+  async function tidy() { try { const r = await call({ action: "tidy" }); if (r.ok && r.did?.length) { await load(); $("deskMsg").textContent = r.did.join(" "); } } catch {} }
+
   /* deleting for good always takes two taps */
   const armedAt = {};
   function twice(id, label, sure, shown, msg, body, done, after = () => {}) {
@@ -82,12 +107,19 @@ window.PortalDesk = ({ openAs, $, el, call, show, trail, talk, uploader, state, 
     const p = id ? places?.find(x => same(x.url, id)) : { names: [], emails: [], pages: [], services: [] }; if (!p || !places) return false;
     site = id ? p.url : ""; $("webTitle").textContent = id ? p.names[0] || bare(p.url) : "Add a website"; $("webUrlBox").hidden = !!id; $("webUrl").value = id ? bare(p.url) : "";
     $("webName").value = p.names[0] || ""; $("webAlso").value = p.names.slice(1).join("\n"); $("webEmails").value = p.emails.join("\n"); $("webHealth").checked = !!p.health; $("webServices").value = p.services.map(x => x.name + (x.what ? " = " + x.what : "")).join("\n");
-    $("webStart").value = p.pages.find(x => x.url)?.url || (id ? p.url : ""); $("webFindMsg").textContent = $("webMsg").textContent = ""; $("webPages").replaceChildren(...p.pages.map(pageRow)); people(); return true;
+    $("webStart").value = p.pages.find(x => x.url)?.url || (id ? p.url : ""); $("webFindMsg").textContent = $("webUsesMsg").textContent = $("webMsg").textContent = ""; $("webPages").replaceChildren(...p.pages.map(pageRow)); people(); return true;
   }
   function people() { $("webRemoveMsg").textContent = ""; twice("webRemove", "Remove this website", "Tap again to remove this website for good", !!site && canRemove && !clients.some(c => same(c.site, site)), "webRemoveMsg", () => ({ action: "removesite", url: site }), "Website removed.", homeAgain); const mine = site ? clients.filter(c => same(c.site, site)) : []; $("webPeopleBox").hidden = !mine.length; $("webPeople").replaceChildren(...mine.map(c => { const li = el("li"), b = el("button"), d = el("div"); d.append(el("b", "", nameOf(c))); b.append(d); b.type = "button"; b.onclick = () => show("person", true, c.name); li.append(b); return li; })); }
   $("siteAdd").onclick = () => show("web", true, "");
   $("webUrl").onchange = () => { if (!$("webStart").value.trim()) $("webStart").value = $("webUrl").value.trim(); };
   $("webPageAdd").onclick = () => { const li = pageRow(); $("webPages").append(li); li.querySelector("input").focus(); };
+  $("webUses").onclick = async () => {
+    const was = site, m = $("webUsesMsg"), box = $("webServices"), pages = [...$("webPages").querySelectorAll("input")].map(x => x.value.trim()).filter(x => /^https:/i.test(x)).slice(0, 12); if (!pages.length) { m.textContent = "Add its pages first."; return; }
+    $("webUses").disabled = true; m.textContent = "Reading its pages\u2026"; let t = "That didn't go through. Please try again in a minute.";
+    try { const r = await call({ action: "finduses", pages }); if (site !== was) return; const have = box.value.split("\n").map(x => x.split("=")[0].trim().toLowerCase()), fresh = (r.uses || []).filter(x => !have.includes(x.name.toLowerCase()));
+      if (r.ok) { if (fresh.length) box.value = (box.value.trim() + "\n" + fresh.map(x => x.name + " = " + x.what).join("\n")).trim(); t = fresh.length ? "Added " + fresh.map(x => x.name).join(", ") + ". Check them, then save." : r.uses.length ? "Nothing new. They are all listed already." : "I didn't see any on its pages."; } else if (r.error === "page") t = "I couldn't open its pages."; } catch {}
+    finally { $("webUses").disabled = false; } m.textContent = t;
+  };
   $("webFind").onclick = async () => {
     const was = site, m = $("webFindMsg"), from = $("webStart").value.trim(); if (!from) { m.textContent = "Type an address first."; return $("webStart").focus(); }
     $("webFind").disabled = true; m.textContent = "Reading\u2026"; let t = "";
@@ -112,7 +144,7 @@ window.PortalDesk = ({ openAs, $, el, call, show, trail, talk, uploader, state, 
   /* one client: everything that belongs to them, each a tap away */
   function person(name) {
     const c = clients.find(x => x.name === name); if (!c) return false;
-    const link = (t, u) => { const a = el("a", "", t); a.href = u; a.target = "_blank"; a.rel = "noopener noreferrer"; return a; }, unread = mails.filter(m => m.client === name && !m.us && !m.seen).length, mine = items.filter(i => i.client === name), biz = Object.entries(c.business || {});
+    const unread = mails.filter(m => m.client === name && !m.us && !m.seen).length, mine = items.filter(i => i.client === name), biz = Object.entries(c.business || {});
     $("personTitle").textContent = nameOf(c); $("personWho").textContent = [...(c.emails || []), c.phone].filter(Boolean).join(" \u00b7 ");
     $("personSigned").textContent = c.signed ? `Signed the agreement on ${c.signed}` : "Hasn't signed the agreement yet";
     $("personMail").textContent = unread ? `Messages: ${unread} new` : "Messages"; $("personMail").onclick = () => show("mail", true, name);
@@ -146,14 +178,22 @@ window.PortalDesk = ({ openAs, $, el, call, show, trail, talk, uploader, state, 
     $("jobDraft").hidden = !d;
     $("jobHave").textContent = d ? "" : r.shots?.length ? "Already saved: " + r.shots.join(" and ") + " picture. A new one replaces it." : ""; $("jobLiveBox").hidden = !view;
     if (!newer) $("jobMsg").textContent = ""; $("jobMsg").className = "msg"; armed = 0; $("jobErase").textContent = "Private details in here? Erase them";
-    const B = { work: ["Start working", "In progress"], ask: ["Ask a question", "Needs your answer"], send: ["Send for review", "Ready for your review"], done: ["Mark finished", "Done"], back: ["Take it back", "In progress"], say: ["Send message", null] };
-    const which = { "Received": ["work", "send", "ask", "done"], "In progress": ["send", "ask", "done"], "Needs your answer": ["back"], "Ready for your review": ["back"], "Approved": ["done", "back"], "Done": ["back"] }[st] || ["send"];
+    const B = { work: ["Start working", "In progress"], ask: ["Ask a question", "Needs your answer"], send: ["Send for review", "Ready for your review"], done: ["Mark finished", "Done"], back: ["Take it back", "In progress"], say: ["Send message", null], live: ["Check if it's live", null] };
+    const which = { "Received": ["work", "send", "ask", "done"], "In progress": ["send", "ask", "done"], "Needs your answer": ["back"], "Ready for your review": ["back"], "Approved": ["live", "done", "back"], "Done": ["back"] }[st] || ["send"];
     $("jobStart").hidden = !clients.find(c => c.name === job.client)?.site || !["Received", "In progress", "Approved"].includes(st); $("jobStart").disabled = false;
     $("jobForm").hidden = WAITING.includes(st) || st === "Done";
-    $("jobBtns").replaceChildren(...which.map((k, n) => { const b = el("button", "btn" + (n ? " lite" : ""), st === "Done" ? "Open it again" : B[k][0]); b.type = "button"; b.onclick = () => save(k, B[k][1], b); return b; }));
+    $("jobBtns").replaceChildren(...which.map((k, n) => { const b = el("button", "btn" + (n ? " lite" : ""), st === "Done" ? "Open it again" : B[k][0]); b.type = "button"; b.onclick = () => k === "live" ? checkLive() : save(k, B[k][1], b); return b; }));
+    if (st === "Approved" && publish) { const a = el("a", "btn", "Put it live"); a.href = publish; a.target = "_blank"; a.rel = "noopener noreferrer"; $("jobBtns").firstChild.classList.add("lite"); $("jobBtns").prepend(a); }
     return true;
   }
   const say = (t, soft) => { $("jobMsg").className = soft ? "msg soft" : "msg"; $("jobMsg").textContent = t; };
+  async function checkLive() {
+    const id = job.id; [...$("jobBtns").children].forEach(x => { x.disabled = true; }); say("Looking at the website\u2026", true); let t = "That didn't go through. Please try again in a minute.", soft = false;
+    try { const r = await call({ action: "live", id });
+      if (r.ok && r.live) { await load(); if (job?.id === id && !$("job").hidden) draw(id); t = "It's live, so this is finished." + (r.mailed ? " I emailed them." : ""); soft = true; }
+      else if (r.ok) t = r.unknown ? "I can't tell by myself for this website. Look at the page, then press Mark finished." : "Not yet. It can take a few minutes after you publish."; else if (r.error === "missing") t = "There is no saved version to compare with. Look at the page, then press Mark finished."; } catch {}
+    if (job?.id === id) say(t, soft); [...$("jobBtns").children].forEach(x => { x.disabled = false; });
+  }
   async function save(k, status, b) {
     const reply = $("jobForm").hidden ? "" : $("jobReply").value.trim(), form = !$("jobForm").hidden, was = job.status, id = job.id;
     if (k === "ask" && !reply) { say("Type your question first."); return $("jobReply").focus(); }
@@ -200,5 +240,8 @@ window.PortalDesk = ({ openAs, $, el, call, show, trail, talk, uploader, state, 
     catch { m.textContent = "That didn't go through. Please try again in a minute."; }
     $("askSend").disabled = false;
   });
-  return { load, draw, person, web, messages: who => mails.filter(m => m.client === who), stop: () => { clearTimeout(timer); items = []; mails = []; places = null; job = null; loaded = false; } };
+  /* sharing: the QR card and the links */
+  const base = location.href.split(/[?#]/)[0].replace(/[^\/]*$/, "");
+  [["shareLink", base], ["shareGuide", base + "guide/"]].forEach(([id, u]) => { $(id).onclick = async () => { let ok = true; try { await navigator.clipboard.writeText(u); } catch { ok = false; } $("shareMsg").textContent = ok ? "Copied: " + u : u; }; });
+  return { load, draw, person, web, messages: who => mails.filter(m => m.client === who), stop: () => { clearTimeout(timer); items = []; mails = []; places = null; job = null; loaded = false; tidied = false; openCard = looseDrawn = ""; } };
 };

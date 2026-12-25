@@ -15,7 +15,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Calicoyote">
 <link rel="preload" href="fonts/almendra-bold.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="portal.css?v=28">
+<link rel="stylesheet" href="portal.css?v=29">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -116,7 +116,8 @@
     <h2 class="gap2">My website</h2><div class="panel"><p id="meSite"></p><button type="button" id="meSetup" class="btn lite">Set up my website</button></div>
     <h2 class="gap2">My business</h2><div class="panel"><p id="meBizText"></p><button type="button" id="meBiz" class="btn lite">My business details</button></div>
     <div id="meAgree" hidden><h2 class="gap2">My agreement</h2><div class="panel"><p id="meSigned"></p><button type="button" id="meRead" class="btn lite">Read it</button></div></div>
-    <div id="meServices" hidden><h2 class="gap2">My services</h2><ul id="meList" class="panel list"></ul><p id="svcMsg" class="msg" role="alert"></p>
+    <div id="meServices" hidden><h2 class="gap2">My services</h2><ul id="meList" class="panel list"></ul><button type="button" id="wantOpen" class="link" aria-expanded="false" aria-controls="wantForm">+ Connect something else</button>
+    <form id="wantForm" class="panel ask" hidden novalidate><label for="wantName">What would you like to connect?</label><input id="wantName" maxlength="60" list="wantKnown" autocomplete="off" placeholder="Calendly"><datalist id="wantKnown"></datalist><label for="wantWhy">What do you use it for?</label><input id="wantWhy" maxlength="100" autocomplete="off" placeholder="Booking visits"><button id="wantSend" class="btn lite">Ask for it</button></form><p id="svcMsg" class="msg" role="alert"></p>
     <p class="fine">You never need to give me a password. Connecting adds me as a helper, and you can remove me any time.</p></div>
     <button type="button" id="meOut" class="link quiet">Sign out on all my devices</button>
     <button type="button" id="meDelete" class="link quiet" aria-expanded="false" aria-controls="meDeleteBox">Delete my account</button>
@@ -209,7 +210,7 @@
     <img class="coyote" src="img/admin.webp" alt="" width="1000" height="458">
     <h1 id="deskTitle" class="sr" tabindex="-1">Admin View</h1>
     <p id="deskMsg" class="msg soft" role="status"></p>
-    <div id="deskLoose" hidden><h2>Loose ends</h2><ul id="deskLooseList" class="panel plainList"></ul><button type="button" id="looseClear" class="link quiet" hidden></button></div>
+    <div id="deskLoose" hidden><h2>Loose ends</h2><ul id="deskLooseList" class="looseList"></ul><button type="button" id="looseClear" class="link quiet" hidden></button></div>
     <div id="deskNew" hidden><h2>Connect a website</h2><ul id="deskNewList" class="panel list"></ul></div>
     <div id="deskAsks" hidden><h2>Sign-ins</h2><ul id="deskAskList" class="panel list"></ul></div>
     <div id="deskMine" hidden><h2>Your turn</h2><ul id="deskMineList" class="panel list"></ul></div>
@@ -225,6 +226,9 @@
       <label for="askWhy">Why, and what should they do there?</label><textarea id="askWhy" rows="2" maxlength="300"></textarea>
       <button id="askSend" class="btn">Email them</button><p id="askFormMsg" class="msg" role="alert"></p>
     </form>
+    <h2 class="gap2">Invite a client</h2>
+    <div class="panel share"><img src="img/qr.jpg" width="1080" height="1920" alt="Calicoyote holding a QR code that opens the portal" loading="lazy">
+      <div><p>Show or send this card. Their phone's camera opens the portal, and they sign in with their own email.</p><a class="btn lite" href="img/qr.jpg" download="calicoyote-design-qr.jpg">Save the QR card</a><button type="button" id="shareLink" class="btn lite">Copy the portal link</button><button type="button" id="shareGuide" class="btn lite">Copy the guide link</button><p id="shareMsg" class="msg soft" role="status"></p></div></div>
     <button id="deskOut" class="link quiet">Sign out</button>
   </section>
 
@@ -252,7 +256,7 @@
         <label for="webStart">Find them from this page</label><input id="webStart" maxlength="500" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="example.com"><button type="button" id="webFind" class="btn lite">Find the pages</button><p id="webFindMsg" class="msg soft" role="status"></p>
         <ul id="webPages" class="pagesList"></ul><button type="button" id="webPageAdd" class="link">+ Add a page</button>
       </div>
-      <div class="panel ask"><label for="webServices">Services it uses</label><textarea id="webServices" rows="4" placeholder="Yelp = Reviews"></textarea></div>
+      <div class="panel ask"><label for="webServices">Services it uses</label><textarea id="webServices" rows="4" placeholder="Yelp = Reviews"></textarea><button type="button" id="webUses" class="btn lite">Find what it uses</button><p id="webUsesMsg" class="msg soft" role="status"></p></div>
       <p id="webMsg" class="msg" role="alert"></p><button id="webSave" class="btn">Save</button>
     </form>
     <div id="webPeopleBox" class="panel ask" hidden><h2>People</h2><ul id="webPeople" class="list"></ul></div>
@@ -277,7 +281,7 @@
     </form>
     <p id="jobMsg" class="msg" role="alert"></p>
     <div id="jobBtns"></div>
-    <button type="button" id="jobStart" class="link quiet" hidden>Start the helper</button>
+    <button type="button" id="jobStart" class="link quiet" hidden>Ask an agent</button>
     <button id="jobErase" class="link quiet">Private details in here? Erase them</button>
   </section>
     <div id="install" class="panel install" hidden>
@@ -285,8 +289,8 @@
       <div><h2>Keep this on your phone</h2><p id="installHow"></p><button id="installBtn" class="btn small" hidden>Install app</button></div>
     </div>
 </main>
-<script src="config.js?v=28"></script>
-<script src="desk.js?v=28"></script>
-<script src="portal.js?v=28"></script>
+<script src="config.js?v=29"></script>
+<script src="desk.js?v=29"></script>
+<script src="portal.js?v=29"></script>
 </body>
 </html>

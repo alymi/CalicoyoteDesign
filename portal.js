@@ -31,6 +31,7 @@
     if (b.action === "fill") { demo.look = "Looking"; setTimeout(() => { demo.look = "Ready"; }, 5000); return { ok: true }; }
     if (b.action === "business") { demo.biz = b.data; demo.look = ""; return { ok: true, differs: [] }; }
     if (b.action === "profile" || b.action === "signoutall") return { ok: true };
+    if (b.action === "want") return { ok: true, state: "asked" };
     if (b.action === "access") return { ok: true, state: "waiting" };
     if (b.action === "setup") return { ok: true, state: b.none ? "none" : b.host ? "waiting" : "host" };
     if (b.action === "start" || b.action === "signout") return { ok: true };
@@ -192,7 +193,7 @@
   };
   async function loadAccount() {
     $("meDeleteBox").hidden = true; $("meDelete").setAttribute("aria-expanded", false); $("meDeleteText").textContent = "This removes your requests, messages, pictures, business details and signed agreement from the portal, for good. Your website stays online.";
-    $("meMsg").textContent = $("svcMsg").textContent = ""; if (accountFor !== session) { $("meName").value = $("mePhone").value = $("meEmails").textContent = $("meSite").textContent = ""; $("meServices").hidden = $("meAgree").hidden = true; }
+    $("meMsg").textContent = $("svcMsg").textContent = ""; if (accountFor !== session) { wantShut(false); $("wantName").value = $("wantWhy").value = $("meName").value = $("mePhone").value = $("meEmails").textContent = $("meSite").textContent = ""; $("meServices").hidden = $("meAgree").hidden = true; }
     const key = session; if (accountFor !== key) $("meSave").disabled = true; // a blank form must never replace what is saved
     try {
       const r = await call({ action: "account" }); if (!r.ok) throw 0; if (key !== session) return;
@@ -200,18 +201,26 @@
       $("meEmails").textContent = r.emails.join(", "); if (r.emails.length > 1) $("meDeleteText").textContent += " It also removes it for everyone who signs in here: " + r.emails.join(", ") + "."; $("meSite").textContent = r.site ? r.site.replace(/^https?:\/\//, "") : setup.site ? setup.site + " (being connected)" : "Not set up yet"; $("meSetup").hidden = !!r.site;
       const have = Object.keys(r.business.saved).length; $("meBizText").textContent = have ? r.business.saved.name || "Your details are saved." : "Phone, hours, services and more, so your website stays right.";
       $("meAgree").hidden = !r.signed; if (r.signed) $("meSigned").textContent = `Signed by ${r.signed.name} on ${day(r.signed.at)}`;
-      $("meServices").hidden = !r.services.length;
+      $("meServices").hidden = !r.site; $("wantKnown").replaceChildren(...(r.known || []).map(x => new Option(x)));
       $("meList").replaceChildren(...r.services.map(x => { const li = el("li"), d = el("div"); d.append(el("b", "", x.name), el("small", "", x.what)); li.append(d);
         if (x.state === "connect") { const b = el("button", "side", "Connect"); b.type = "button"; b.setAttribute("aria-label", "Connect " + x.name); b.onclick = () => connectService(x.name, b); li.append(b); }
-        else li.append(el("span", x.state === "connected" ? "ok" : "own", { connected: "Connected", waiting: "In progress", own: "You sign in yourself" }[x.state])); return li; }));
+        else li.append(el("span", x.state === "connected" ? "ok" : "own", { connected: "Connected", waiting: "In progress", own: "You sign in yourself" }[x.state])); return li; }), ...(r.wanted || []).map(x => { const li = el("li"), d = el("div"); d.append(el("b", "", x), el("small", "", "I'm finding out how to connect it")); li.append(d, el("span", "own", "Asked")); return li; })); $("meList").hidden = !$("meList").children.length;
     } catch { $("svcMsg").textContent = ""; $("meMsg").textContent = "Couldn't load your account. Please try again in a minute."; }
   }
   const healthNote = () => { $("meHealthNote").hidden = !$("meHealth").checked; }; $("meHealth").onchange = healthNote;
   async function connectService(service, b) {
-    b.disabled = true; $("svcMsg").textContent = "";
+    $("svcMsg").className = "msg"; b.disabled = true; $("svcMsg").textContent = "";
     try { const r = await call({ action: "access", service }); if (!r.ok) throw r.error; if (r.state === "steps") return goHome(); await loadAccount(); $("svcMsg").textContent = `Thank you! ${service} will email you. Just say yes to it.`; }
     catch (e) { $("svcMsg").textContent = e === "busy" ? "That's enough for today. Please try again tomorrow." : "That didn't go through. Please try again in a minute."; b.disabled = false; }
   }
+  const wantShut = on => { $("wantForm").hidden = !on; $("wantOpen").setAttribute("aria-expanded", !!on); };
+  $("wantOpen").onclick = () => { wantShut($("wantForm").hidden); if (!$("wantForm").hidden) $("wantName").focus(); };
+  $("wantForm").addEventListener("submit", async e => {
+    e.preventDefault(); const m = $("svcMsg"); m.className = "msg"; const service = $("wantName").value.trim(), why = $("wantWhy").value.trim(), bad = unsafe(service + " " + why); if (service.length < 2) { m.textContent = "Type its name first."; return $("wantName").focus(); } if (bad) return void (m.textContent = bad);
+    $("wantSend").disabled = true; m.textContent = ""; let t = "That didn't go through. Please try again in a minute.";
+    try { const r = await call({ action: "want", service, why }); if (r.ok) { m.className = "msg soft"; $("wantName").value = $("wantWhy").value = ""; wantShut(false); await loadAccount(); t = { added: "Added to your list.", have: "That one is already on your list.", asked: "Got it. I'll find out how to connect it and email you when it's ready." }[r.state]; } else if (r.error === "busy") t = "That's enough for now. Please try again tomorrow."; else if (r.error === "missing") t = "Please check the name."; else if (r.error === "private") t = "Please leave private details out."; } catch {}
+    m.textContent = t; $("wantSend").disabled = false;
+  });
   $("meForm").addEventListener("submit", async e => {
     e.preventDefault(); const name = $("meName").value.trim(), phone = $("mePhone").value.trim(), bad = unsafe(name); if (bad) return void ($("meMsg").textContent = bad);
     if (phone && !/^[\d\s()+.x-]{7,30}$/i.test(phone)) return void ($("meMsg").textContent = "Please check the phone number.");
@@ -490,7 +499,7 @@
     const id = current.id, pics = kind === "approve" ? [] : notePics.list, print = JSON.stringify([id, kind, text, pics.length]);
     if (noteToken.split("|")[1] !== print) noteToken = newToken() + "|" + print; // a retry of the same words is taken once; new words are new
     try {
-      const r = await call({ action: "note", id, kind, text, token: noteToken.split("|")[0], images: pics.map(x => x.full), previews: pics.map(x => x.small) });
+      const r = await call({ action: "note", id, kind, text, token: noteToken.split("|")[0], stamp: kind === "approve" ? current.stamp : undefined, images: pics.map(x => x.full), previews: pics.map(x => x.small) });
       if (r.error === "busy") { $("oneMsg").textContent = "That's a lot of notes! Please try again later today, or call me."; throw null; }
       if (r.error === "status") { $("oneMsg").textContent = "This one just changed. Here is the latest."; button.disabled = false; $("noteForm").hidden = true; return loadList(); }
       if (!r.ok) throw 0;
@@ -627,7 +636,7 @@
     if (DEMO) $("demo").textContent = pinStep ? "Preview: no email is sent. Type any 6 numbers" : "Preview: nothing is sent";
     $("gateBtn").textContent = pinStep ? "Open my portal" : "Email me a code"; $("gateMsg").textContent = msg; $("otp").value = "";
   }
-  function signedOut(msg) { acting = ""; document.body.classList.remove("asThem"); $("acting").hidden = true; session = ""; desk?.stop(); desk = null; items = []; mails = []; mailDrafts = {}; $("mailList").replaceChildren(); ask = null; current = null; clearTimeout(askTimer); $("ask").hidden = true; store.set(KEY, null); for (const k in shotCache) delete shotCache[k]; nameTop(""); accountFor = bizFor = ""; clearTimeout(bizTimer); agreed = true; agreement = null; $("agreeForm").reset(); gate(false, msg); }
+  function signedOut(msg) { if (!acting) { drafts = {}; pageCat = ""; store.set(DRAFT, null); $("reqForm").reset(); reqPics.clear(); } acting = ""; document.body.classList.remove("asThem"); $("acting").hidden = true; session = ""; desk?.stop(); desk = null; items = []; mails = []; mailDrafts = {}; $("mailList").replaceChildren(); ask = null; current = null; clearTimeout(askTimer); $("ask").hidden = true; store.set(KEY, null); for (const k in shotCache) delete shotCache[k]; nameTop(""); accountFor = bizFor = ""; clearTimeout(bizTimer); agreed = true; agreement = null; $("agreeForm").reset(); gate(false, msg); }
   /* the real Google button; Google sends back a signed note saying who they are, and the backend checks it */
   async function googleIn(credential) {
     $("gateMsg").textContent = "";
