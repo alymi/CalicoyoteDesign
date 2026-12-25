@@ -15,7 +15,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Calicoyote">
 <link rel="preload" href="fonts/almendra-bold.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="portal.css?v=18">
+<link rel="stylesheet" href="portal.css?v=19">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -210,6 +210,7 @@
     <div id="deskMine" hidden><h2>Your turn</h2><ul id="deskMineList" class="panel list"></ul></div>
     <div id="deskWait" hidden><h2>Waiting on a client</h2><ul id="deskWaitList" class="panel list"></ul></div>
     <div id="deskMail" hidden><h2>Clients</h2><ul id="deskMailList" class="panel list"></ul></div>
+    <div id="deskSites" hidden><h2>Websites</h2><ul id="deskSitesList" class="panel list"></ul><button type="button" id="siteAdd" class="btn lite">Add a website</button></div>
     <div id="deskDone" hidden><h2>Finished</h2><ul id="deskDoneList" class="panel list"></ul></div>
     <button id="askOpen" class="btn lite" aria-expanded="false" aria-controls="askForm">Ask for a sign-in</button>
     <form id="askForm" class="panel ask" hidden novalidate>
@@ -225,10 +226,30 @@
   <section id="person" hidden>
     <h1 id="personTitle" class="page" tabindex="-1"></h1>
     <div class="panel ask"><p id="personWho"></p><p id="personSigned" class="soft"></p><button type="button" id="personMail" class="btn lite"></button><button type="button" id="personOpen" class="btn lite">Open their portal</button><p id="personMsg" class="msg" role="alert"></p></div>
-    <div class="panel ask"><h2>Website</h2><p id="personSite"></p><ul id="personPages" class="list"></ul><p id="personAlso" class="soft"></p></div>
+    <div class="panel ask"><h2>Website</h2><button type="button" id="personSite" class="who"></button><ul id="personPages" class="list"></ul><p id="personAlso" class="soft"></p></div>
     <div id="personJobsBox" class="panel ask"><h2>Requests</h2><ul id="personJobs" class="list"></ul></div>
     <div id="personServicesBox" class="panel ask"><h2>Services</h2><ul id="personServices" class="list"></ul></div>
     <div id="personBizBox" class="panel ask"><h2>Business details</h2><dl id="personBiz" class="facts"></dl></div>
+  </section>
+
+  <section id="web" hidden>
+    <h1 id="webTitle" class="page" tabindex="-1"></h1>
+    <form id="webForm" novalidate>
+      <div class="panel ask">
+        <div id="webUrlBox"><label for="webUrl">Website address</label><input id="webUrl" maxlength="200" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="example.com"></div>
+        <label for="webName">Name the client sees</label><input id="webName" maxlength="80" autocomplete="off">
+        <label for="webAlso">Other names people use for it</label><textarea id="webAlso" rows="2" placeholder="One on each line"></textarea>
+        <label for="webEmails">Emails that belong to it</label><p class="soft">These people are connected by themselves when they sign in.</p><textarea id="webEmails" rows="2" placeholder="One on each line" autocapitalize="off" spellcheck="false"></textarea>
+        <label class="tick"><input id="webHealth" type="checkbox"> This website must follow HIPAA</label>
+      </div>
+      <div class="panel ask"><h2>Pages</h2>
+        <label for="webStart">Find them from this page</label><input id="webStart" maxlength="500" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="example.com"><button type="button" id="webFind" class="btn lite">Find the pages</button><p id="webFindMsg" class="msg soft" role="status"></p>
+        <ul id="webPages" class="pagesList"></ul><button type="button" id="webPageAdd" class="link">+ Add a page</button>
+      </div>
+      <div class="panel ask"><label for="webServices">Services it uses</label><textarea id="webServices" rows="4" placeholder="Yelp = Reviews"></textarea></div>
+      <p id="webMsg" class="msg" role="alert"></p><button id="webSave" class="btn">Save</button>
+    </form>
+    <div id="webPeopleBox" class="panel ask" hidden><h2>People</h2><ul id="webPeople" class="list"></ul></div>
   </section>
 
   <section id="job" hidden>
@@ -257,8 +278,8 @@
       <div><h2>Keep this on your phone</h2><p id="installHow"></p><button id="installBtn" class="btn small" hidden>Install app</button></div>
     </div>
 </main>
-<script src="config.js?v=18"></script>
-<script src="desk.js?v=18"></script>
-<script src="portal.js?v=18"></script>
+<script src="config.js?v=19"></script>
+<script src="desk.js?v=19"></script>
+<script src="portal.js?v=19"></script>
 </body>
 </html>

@@ -72,9 +72,9 @@
   const el = (t, c, x) => { const n = document.createElement(t); if (c) n.className = c; if (x) n.textContent = x; return n; };
 
   /* screens: the phone's own Back button works too */
-  const SCREENS = { home: "homeTitle", new: "newTitle", sent: "sentTitle", one: "oneTitle", agree: "agreeTitle", setup: "setupTitle", account: "accountTitle", biz: "bizTitle", person: "personTitle", mail: "mailTitle", desk: "deskTitle", job: "jobTitle" }, main = () => desk ? "desk" : "home";
+  const SCREENS = { home: "homeTitle", new: "newTitle", sent: "sentTitle", one: "oneTitle", agree: "agreeTitle", setup: "setupTitle", account: "accountTitle", biz: "bizTitle", person: "personTitle", mail: "mailTitle", desk: "deskTitle", job: "jobTitle", web: "webTitle" }, main = () => desk ? "desk" : "home";
   function show(name, push = true, id = null) {
-    if (desk ? !["desk", "job", "person", "mail"].includes(name) : ["desk", "job", "person"].includes(name)) name = main(); // an old Back step from the other view
+    if (desk ? !["desk", "job", "person", "mail", "web"].includes(name) : ["desk", "job", "person", "web"].includes(name)) name = main(); // an old Back step from the other view
     if (!agreed && ["new", "setup", "biz"].includes(name)) name = "agree"; // nothing starts before they sign
     $("install").classList.toggle("away", name !== main());
     if (push) history.pushState({ name, id, from: Object.keys(SCREENS).find(s => !$(s).hidden) || "" }, "");
@@ -85,6 +85,7 @@
     if (name === "mail") openMail(desk ? id : "");
     if (name === "job" && !desk.draw(id)) return show("desk", false);
     if (name === "person" && !desk?.person(id)) return show(main(), false);
+    if (name === "web" && !desk?.web(id)) return show(main(), false);
     if (name === "biz") openBiz(); else clearTimeout(bizTimer);
     if (name === "new") { if (CATS[id]) useCat(id); drawPage(); }
     if (name === "agree") loadAgreement(); if (name === "setup") setupStep("site"); if (name === "account") loadAccount(); if (name === "home") openCats(false);
@@ -133,7 +134,7 @@
   addEventListener("popstate", e => { if (session) show(e.state?.name || main(), false, e.state?.id); });
   const goHome = () => { history.replaceState({ name: main() }, ""); show(main(), false); desk ? desk.load() : loadList(); };
   $("homeBtn").onclick = goHome;
-  $("back").onclick = () => { const s = history.state || {}; ["person", "job", "account"].includes(s.from) && (desk || s.name === "biz") ? history.back() : goHome(); }; // one step back between linked screens
+  $("back").onclick = () => { const s = history.state || {}; ["person", "job", "account", "web"].includes(s.from) && (desk || s.name === "biz") ? history.back() : goHome(); }; // one step back between linked screens
   const openCats = on => { $("cats").hidden = !on; $("newBtn").setAttribute("aria-expanded", on); };
   $("newBtn").onclick = () => agreed ? openCats($("cats").hidden) : show("agree");
   $("another").onclick = () => { goHome(); openCats(true); };

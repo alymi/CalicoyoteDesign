@@ -3,13 +3,13 @@ window.PortalDesk = ({ openAs, $, el, call, show, trail, talk, uploader, state, 
   const SAY = { "Received": "New", "In progress": "In progress", "Needs your answer": "Waiting for an answer", "Ready for your review": "Waiting for a yes", "Approved": "Approved: put it live", "Done": "Finished" };
   const bare = u => u.replace(/^https?:\/\//, "");
   const WAITING = ["Needs your answer", "Ready for your review"];
-  let items = [], clients = [], loose = [], sites = [], asks = [], mails = [], job = null, drawn = "", held = {}, timer = 0, loaded = false, armed = 0;
+  let items = [], clients = [], loose = [], sites = [], asks = [], mails = [], places = [], site = null, job = null, drawn = "", held = {}, timer = 0, loaded = false, armed = 0;
   const before = uploader("beforeFile", "beforeThumb", "jobMsg", 1), after = uploader("afterFile", "afterThumb", "jobMsg", 1);
 
   async function load() {
     clearTimeout(timer); timer = setTimeout(() => document.hidden ? 0 : load(), 45000);
     if (!loaded) $("deskMsg").textContent = "Loading\u2026";
-    try { const r = await call({ action: "board" }); if (!r.ok) throw 0; ({ items, clients, asks } = r); sites = r.sites || []; loose = r.loose || []; mails = r.messages || []; loaded = true; drawBoard(r.services || []); drawMail(); }
+    try { const r = await call({ action: "board" }); if (!r.ok) throw 0; ({ items, clients, asks } = r); sites = r.sites || []; loose = r.loose || []; mails = r.messages || []; places = r.places || null; loaded = true; drawBoard(r.services || []); drawMail(); }
     catch { $("deskMsg").textContent = "Couldn't load. Please try again in a minute."; }
   }
   const calls = n => clients.find(c => c.name === n)?.display || n;
@@ -26,6 +26,8 @@ window.PortalDesk = ({ openAs, $, el, call, show, trail, talk, uploader, state, 
     $("deskMail").hidden = !folk.length;
     $("deskMailList").replaceChildren(...folk.map(c => { const li = el("li", fresh(c) ? "ready" : ""), b = el("button"), d = el("div"), m = newest(c);
       d.append(el("b", "", nameOf(c) + (c.site ? " (" + bare(c.site) + ")" : "")), el("small", "", c.site && !c.signed && !fresh(c) ? "Hasn't signed the agreement yet" : !m ? "Write to them" : (m.us ? "You: " : fresh(c) ? "New: " : "") + (m.text.length > 70 ? m.text.slice(0, 68) + "\u2026" : m.text))); b.append(d); b.onclick = () => show("person", true, c.name); li.append(b); return li; }));
+    $("deskSites").hidden = !places;
+    $("deskSitesList").replaceChildren(...(places || []).map(p => { const li = el("li"), b = el("button"), d = el("div"), n = clients.filter(c => same(c.site, p.url)).length; d.append(el("b", "", p.names[0] || bare(p.url)), el("small", "", bare(p.url) + " \u00b7 " + p.pages.length + (p.pages.length === 1 ? " page" : " pages") + " \u00b7 " + (n ? n + (n === 1 ? " person" : " people") : "nobody yet"))); b.append(d); b.onclick = () => show("web", true, p.url); li.append(b); return li; }));
     const fresher = clients.filter(c => !c.site && c.email);
     if (!$("deskNew").contains(document.activeElement) || !fresher.length) { // don't redraw under their finger
       $("deskNew").hidden = !fresher.length;
@@ -50,6 +52,51 @@ window.PortalDesk = ({ openAs, $, el, call, show, trail, talk, uploader, state, 
     $("services").replaceChildren(...services.map(x => new Option(x)));
   }
 
+  /* one website: its names, people, pages and services. id "" = a new one */
+  const same = (a, b) => String(a || "").toLowerCase().replace(/\/+$/, "") === String(b || "").toLowerCase().replace(/\/+$/, ""), rows = t => t.split("\n").map(x => x.trim()).filter(Boolean);
+  function pageRow(p = {}) {
+    const li = el("li"), f = (label, v, more) => { const l = el("label", "", label), i = el("input"); Object.assign(i, { value: v || "", autocomplete: "off", ...more }); l.append(i); return [l, i]; };
+    const [nl, name] = f("Page", p.name, { maxLength: 60 }), [ul, url] = f("Address", p.url, { maxLength: 500, inputMode: "url", spellcheck: false }), [hl, h] = f("Length on a phone", p.h || "", { inputMode: "numeric", maxLength: 5 }), r = el("div", "row"), look = el("button", "link", "Look"), gone = el("button", "link", "Remove"), box = el("div", "viewer"); url.setAttribute("autocapitalize", "off"); look.type = gone.type = "button"; box.hidden = true;
+    look.onclick = () => { box.hidden = !box.hidden; look.textContent = box.hidden ? "Look" : "Close"; box.replaceChildren(); if (!box.hidden && /^https:\/\//.test(url.value.trim())) box.append(livePage({ url: url.value.trim(), h: Math.min(20000, +h.value || 4000) }, box.clientWidth)); };
+    gone.onclick = () => { const next = li.nextElementSibling || li.previousElementSibling; li.remove(); (next?.querySelector("input") || $("webPageAdd")).focus(); };
+    li.read = () => ({ name: name.value.trim(), url: url.value.trim(), h: +h.value || 0 }); li.length = v => { if (!h.value) h.value = v; };
+    r.append(look, gone); li.append(nl, ul, hl, r, box); return li;
+  }
+  /* a page of our own site can be measured; other sites don't allow it, so they get the usual length */
+  const measure = u => new Promise(done => { if (!u.startsWith(location.origin + "/")) return done(4000);
+    const f = el("iframe"), end = v => { clearTimeout(t); f.remove(); done(v); }, t = setTimeout(() => end(4000), 8000); f.setAttribute("sandbox", "allow-same-origin"); f.setAttribute("aria-hidden", "true"); f.className = "measure";
+    f.onload = () => setTimeout(() => { try { end(Math.min(20000, Math.max(200, f.contentDocument.body.scrollHeight))); } catch { end(4000); } }, 400); f.src = u; document.body.append(f); });
+  function web(id) {
+    const p = id ? places?.find(x => same(x.url, id)) : { names: [], emails: [], pages: [], services: [] }; if (!p || !places) return false;
+    site = id ? p.url : ""; $("webTitle").textContent = id ? p.names[0] || bare(p.url) : "Add a website"; $("webUrlBox").hidden = !!id; $("webUrl").value = id ? bare(p.url) : "";
+    $("webName").value = p.names[0] || ""; $("webAlso").value = p.names.slice(1).join("\n"); $("webEmails").value = p.emails.join("\n"); $("webHealth").checked = !!p.health; $("webServices").value = p.services.map(x => x.name + (x.what ? " = " + x.what : "")).join("\n");
+    $("webStart").value = p.pages.find(x => x.url)?.url || (id ? p.url : ""); $("webFindMsg").textContent = $("webMsg").textContent = ""; $("webPages").replaceChildren(...p.pages.map(pageRow)); people(); return true;
+  }
+  function people() { const mine = site ? clients.filter(c => same(c.site, site)) : []; $("webPeopleBox").hidden = !mine.length; $("webPeople").replaceChildren(...mine.map(c => { const li = el("li"), b = el("button"), d = el("div"); d.append(el("b", "", nameOf(c))); b.append(d); b.type = "button"; b.onclick = () => show("person", true, c.name); li.append(b); return li; })); }
+  $("siteAdd").onclick = () => show("web", true, "");
+  $("webUrl").onchange = () => { if (!$("webStart").value.trim()) $("webStart").value = $("webUrl").value.trim(); };
+  $("webPageAdd").onclick = () => { const li = pageRow(); $("webPages").append(li); li.querySelector("input").focus(); };
+  $("webFind").onclick = async () => {
+    const was = site, m = $("webFindMsg"), from = $("webStart").value.trim(); if (!from) { m.textContent = "Type an address first."; return $("webStart").focus(); }
+    $("webFind").disabled = true; m.textContent = "Reading\u2026"; let t = "";
+    try { const r = await call({ action: "findpages", url: from });
+      if (!r.ok) t = { address: "That doesn't look like a web address.", moved: "That page sends people to a different website.", page: "That page didn't open. Check the address." }[r.error] || "That didn't work. Please try again.";
+      else if (site === was && !$("web").hidden) { const key = u => u.toLowerCase().replace(/index\.html?$/, "").replace(/\/+$/, ""), have = [...$("webPages").children].map(x => x.read()), fresh = r.pages.filter(p => !have.some(h => h.url && key(h.url) === key(p.url))), names = have.map(h => h.name.toLowerCase());
+        for (const p of fresh) { let n = p.name; for (let i = 2; names.includes(n.toLowerCase()); i++) n = p.name + " " + i; names.push(n.toLowerCase()); const li = pageRow({ name: n, url: p.url }); $("webPages").append(li); measure(p.url).then(li.length); }
+        t = fresh.length ? `Added ${fresh.length} ${fresh.length === 1 ? "page" : "pages"}. Remove any you don't need, then press Save.` : "No new pages found."; } }
+    catch { t = "That didn't work. Please try again in a minute."; }
+    m.textContent = t; $("webFind").disabled = false;
+  };
+  $("webForm").addEventListener("submit", async e => {
+    e.preventDefault(); const m = $("webMsg"), was = site; m.className = "msg"; m.textContent = ""; $("webSave").disabled = true;
+    const body = { action: "site", fresh: !site, url: site || $("webUrl").value.trim(), names: [$("webName").value.trim(), ...rows($("webAlso").value)].filter(Boolean), emails: $("webEmails").value.split(/[\s,;]+/).filter(Boolean), pages: [...$("webPages").children].map(x => x.read()).filter(p => p.name || p.url), services: rows($("webServices").value).map(x => ({ name: x.split("=")[0].trim(), what: x.split("=").slice(1).join("=").trim() })), health: $("webHealth").checked };
+    let t = "That didn't go through. Nothing you typed was lost. Please try again in a minute.";
+    try { const r = await call(body);
+      if (r.ok) { await load(); if (site === was && !$("web").hidden) { history.replaceState({ ...history.state, id: r.url }, ""); web(r.url); m.className = "msg soft"; m.textContent = "Saved." + (r.people ? ` ${r.people === 1 ? "One person sees" : r.people + " people see"} the new pages.` : ""); } $("webSave").disabled = false; return; }
+      t = { address: "That doesn't look like a web address.", exists: "That website is already here.", missing: "That website is no longer on the list.", name: "Please give it a name.", email: `Please check this email: ${r.at}`, taken: `Another website already uses "${r.at}".`, pages: "Please add at least one page (40 at most).", pagename: "Every page needs a name.", twice: `Two pages can't both be called "${r.at}".`, pageurl: `Please check the address of "${r.at}". It must start with https://` }[r.error] || t; }
+    catch {} m.textContent = t; $("webSave").disabled = false;
+  });
+
   /* one client: everything that belongs to them, each a tap away */
   function person(name) {
     const c = clients.find(x => x.name === name); if (!c) return false;
@@ -58,7 +105,7 @@ window.PortalDesk = ({ openAs, $, el, call, show, trail, talk, uploader, state, 
     $("personSigned").textContent = c.signed ? `Signed the agreement on ${c.signed}` : "Hasn't signed the agreement yet";
     $("personMail").textContent = unread ? `Messages: ${unread} new` : "Messages"; $("personMail").onclick = () => show("mail", true, name);
     $("personMsg").textContent = ""; $("personOpen").hidden = !c.email; $("personOpen").disabled = false; $("personOpen").onclick = async () => { $("personOpen").disabled = true; if (!await openAs(name)) { $("personMsg").textContent = "Couldn't open it. Please try again in a minute."; $("personOpen").disabled = false; } };
-    $("personSite").textContent = c.site ? bare(c.site) + (c.health ? " (HIPAA rules)" : "") : "Not connected yet";
+    $("personSite").textContent = c.site ? bare(c.site) + (c.health ? " (HIPAA rules)" : "") : "Not connected yet"; $("personSite").disabled = !places?.some(p => same(p.url, c.site)); $("personSite").onclick = () => show("web", true, c.site);
     $("personPages").replaceChildren(...Object.entries(c.views).map(([p, v]) => { const li = el("li"); li.style.padding = "10px 0"; li.append(link(p, v.url)); return li; }));
     const also = clients.filter(x => c.site && x.site === c.site && x !== c).map(nameOf); $("personAlso").textContent = also.length ? "Also on this website: " + also.join(", ") : "";
     $("personJobsBox").hidden = !mine.length; $("personJobs").replaceChildren(...mine.map(i => { const li = el("li"), b = el("button"), d = el("div"); d.append(el("b", "", i.title), el("small", "", i.id + " \u00b7 " + (SAY[i.status] || i.status))); b.append(d); b.onclick = () => show("job", true, i.id); li.append(b); return li; }));
@@ -140,5 +187,5 @@ window.PortalDesk = ({ openAs, $, el, call, show, trail, talk, uploader, state, 
     catch { m.textContent = "That didn't go through. Please try again in a minute."; }
     $("askSend").disabled = false;
   });
-  return { load, draw, person, messages: who => mails.filter(m => m.client === who), stop: () => { clearTimeout(timer); items = []; mails = []; job = null; loaded = false; } };
+  return { load, draw, person, web, messages: who => mails.filter(m => m.client === who), stop: () => { clearTimeout(timer); items = []; mails = []; places = null; job = null; loaded = false; } };
 };
