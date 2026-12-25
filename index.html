@@ -15,7 +15,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Calicoyote">
 <link rel="preload" href="fonts/lilita-one.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="portal.css?v=4">
+<link rel="stylesheet" href="portal.css?v=5">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -111,17 +111,58 @@
     <form id="noteForm" class="panel ask" hidden novalidate>
       <label for="note" id="noteLabel"></label>
       <textarea id="note" rows="3" maxlength="1500"></textarea>
+      <ul id="noteThumbs" class="thumbs"></ul><div class="extras"><span class="pick"><input id="noteFiles" type="file" accept="image/*" multiple><label for="noteFiles">+ Add a picture</label></span></div>
       <button id="noteSend" class="btn">Send it</button>
     </form>
     <p id="oneMsg" class="msg" role="alert"></p>
-    <div class="panel ask"><h2>What you asked for</h2><p id="oneAsk"></p><small id="oneMeta"></small></div>
+    <div id="oneTalkBox" class="panel ask" hidden><h2>So far</h2><ul id="oneTalk" class="talk"></ul></div>
+    <div class="panel ask"><h2>What you asked for</h2><p id="oneAsk"></p><small id="oneMeta"></small><button type="button" id="onePicsBtn" class="link" hidden>Show the pictures</button><div id="onePics" class="pics"></div></div>
+  </section>
+
+  <section id="desk" hidden>
+    <img class="coyote" src="img/working.webp" alt="" width="1000" height="541">
+    <h1 id="deskTitle" class="sr" tabindex="-1">Studio</h1>
+    <p id="deskMsg" class="msg soft" role="status"></p>
+    <div id="deskAsks" hidden><h2>Sign-ins</h2><ul id="deskAskList" class="panel list"></ul></div>
+    <div id="deskMine" hidden><h2>Your turn</h2><ul id="deskMineList" class="panel list"></ul></div>
+    <div id="deskWait" hidden><h2>Waiting on a client</h2><ul id="deskWaitList" class="panel list"></ul></div>
+    <div id="deskDone" hidden><h2>Finished</h2><ul id="deskDoneList" class="panel list"></ul></div>
+    <button id="askOpen" class="btn lite" aria-expanded="false" aria-controls="askForm">Ask for a sign-in</button>
+    <form id="askForm" class="panel ask" hidden novalidate>
+      <label for="askWho">Client</label><select id="askWho"></select>
+      <label for="askWhat">Which service?</label><input id="askWhat" list="services" maxlength="60" autocomplete="off"><datalist id="services"></datalist>
+      <label for="askWhy">Why? (the client reads this)</label><textarea id="askWhy" rows="2" maxlength="300"></textarea>
+      <button id="askSend" class="btn">Email them</button><p id="askFormMsg" class="msg" role="alert"></p>
+    </form>
+    <button id="deskOut" class="link quiet">Sign out</button>
+  </section>
+
+  <section id="job" hidden>
+    <div class="panel mid gap"><h1 id="jobTitle" tabindex="-1"></h1><p id="jobState"></p><div id="jobTrail"></div></div>
+    <div class="panel ask"><h2 id="jobWho"></h2><p id="jobAsk"></p><small id="jobMeta"></small><button type="button" id="jobSpotBtn" class="link" hidden></button><div id="jobSpot" class="viewer" hidden></div><button type="button" id="jobPicsBtn" class="link" hidden>Show the pictures</button><div id="jobPics" class="pics"></div></div>
+    <div id="jobTalkBox" class="panel ask" hidden><h2>So far</h2><ul id="jobTalk" class="talk"></ul></div>
+    <form id="jobForm" class="panel ask" novalidate>
+      <label for="jobReply" id="jobReplyLabel">Message to the client</label><textarea id="jobReply" rows="3" maxlength="3000"></textarea>
+      <details id="jobShow"><summary>Show what changed</summary>
+        <label for="jobBefore">Old wording</label><textarea id="jobBefore" rows="2" maxlength="4000"></textarea>
+        <label for="jobAfter">New wording</label><textarea id="jobAfter" rows="2" maxlength="4000"></textarea>
+        <b>Before picture</b><ul id="beforeThumb" class="thumbs"></ul><div class="extras"><span class="pick"><input id="beforeFile" type="file" accept="image/*"><label for="beforeFile">+ Add</label></span></div>
+        <b>After picture</b><ul id="afterThumb" class="thumbs"></ul><div class="extras"><span class="pick"><input id="afterFile" type="file" accept="image/*"><label for="afterFile">+ Add</label></span></div>
+        <label class="tick" id="jobLiveBox"><input id="jobLive" type="checkbox"> The change is already on their site</label>
+        <p id="jobHave"></p>
+      </details>
+    </form>
+    <p id="jobMsg" class="msg" role="alert"></p>
+    <div id="jobBtns"></div>
+    <button id="jobErase" class="link quiet">Private details in here? Erase them</button>
   </section>
     <div id="install" class="panel install" hidden>
       <img src="icon-192.png" alt="" width="60" height="60">
       <div><h2>Keep this on your phone</h2><p id="installHow"></p><button id="installBtn" class="btn small" hidden>Install app</button></div>
     </div>
 </main>
-<script src="config.js?v=4"></script>
-<script src="portal.js?v=4"></script>
+<script src="config.js?v=5"></script>
+<script src="desk.js?v=5"></script>
+<script src="portal.js?v=5"></script>
 </body>
 </html>

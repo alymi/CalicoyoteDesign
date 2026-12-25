@@ -2,22 +2,26 @@
   if (window.top !== window.self) { document.body.textContent = "Please open this page directly."; return; } // no embedding in other sites
   const cfg = window.PORTAL, $ = id => document.getElementById(id);
   const MAX_FILES = 6, KEY = "portal-session", DRAFT = "portal-draft", PAGE_W = 390;
-  const STEPS = ["Received", "In progress", "Ready for your review", "Done"], WORDS = ["Sent", "Working", "Ready", "Done"];
-  const SAYS = ["Sent, waiting to start", "Being worked on", "Ready for you to look at", "Finished"];
-  const POSES = ["deliver", "working", "review", "done"];
-  let session = "", email = "", shots = [], requestToken = "", views = {}, items = [], spot = null, current = null, noteKind = "note";
+  // k = how far along the paw trail; turn = the client is needed
+  const STATES = {
+    "Received": { k: 0, say: "Sent, waiting to start", pose: "deliver" }, "In progress": { k: 1, say: "Being worked on", pose: "working" },
+    "Needs your answer": { k: 1, say: "I have a question for you", pose: "hello", turn: true }, "Ready for your review": { k: 2, say: "Ready for you to look at", pose: "review", turn: true },
+    "Approved": { k: 2.5, say: "Approved, finishing it now", pose: "working" }, "Done": { k: 3, say: "Finished", pose: "done" } };
+  const WORDS = ["Sent", "Working", "Ready", "Done"], state = i => STATES[i.status] || STATES.Received;
+  let session = "", email = "", views = {}, items = [], spot = null, current = null, noteKind = "note", desk = null, deskKit = null;
 
   // Demo backend: only ever on the developer's own computer, so a real client can never get a pretend "sent".
   const DEMO = ["127.0.0.1", "localhost"].includes(location.hostname);
   const demo = { name: "Demo", site: "Your Website", pages: ["Home", "About", "Contact"], views: {}, items: [
     { id: "R-0003", date: "2026-12-23", title: "New photo on the About page", status: "Ready for your review", details: "Please swap the old photo for the new one.", page: "About", reply: "The new photo is in place.", review: { before: "Our team is here to help.", after: "Our friendly team is always here to help you." } },
     { id: "R-0002", date: "2026-12-22", title: "Bigger header picture", status: "In progress", details: "Make this picture taller, so the whole photo shows.", page: "Home", reply: "" },
+    { id: "R-0004", date: "2026-12-21", title: "New headshot", status: "Needs your answer", details: "Please swap my photo.", page: "About", reply: "Should I change it on both pages, or only this one?" },
     { id: "R-0001", date: "2026-12-18", title: "New phone number", status: "Done", details: "Please update the phone number.", page: "Contact", reply: "" }] };
   demo.asks = [{ id: "A-0001", service: "Google", why: "To update your business listing.", status: "Asked", how: "approve", steps: [], link: "" }];
   const demoCall = b => {
     if (b.action === "answer") {
       demo.asks[0].status = b.ready ? "Ready" : "Not now"; if (!b.ready) demo.asks = [];
-      else setTimeout(() => { demo.asks = []; }, 7000); // pretend the sign-in finished
+      else setTimeout(() => { demo.asks[0].status = "Done"; }, 7000); // pretend the sign-in finished
       return { ok: true };
     }
     if (b.action === "start" || b.action === "signout") return { ok: true };
@@ -28,11 +32,12 @@
     if (b.action === "list") return { ok: true, items: demo.items, asks: demo.asks.map(x => ({ ...x })) }; // copies, like a real reply
     if (b.action === "note") {
       const i = demo.items.find(x => x.id === b.id);
-      if (b.kind === "approve") i.status = STEPS[3]; else if (b.kind === "change") i.status = STEPS[1];
+      i.status = b.kind === "approve" ? "Approved" : b.kind === "change" || i.status === "Needs your answer" ? "In progress" : i.status;
+      i.notes = (i.notes ? i.notes + "\n\n" : "") + new Date().toISOString().slice(0, 16).replace("T", " ") + " " + { approve: "Looks good", change: "Change something", note: "Note" }[b.kind] + ": " + (b.text || "approved");
       return { ok: true, status: i.status };
     }
-    const id = "R-" + String(demo.items.length + 1).padStart(4, "0");
-    demo.items.unshift({ id, date: new Date().toISOString().slice(0, 10), title: b.title, status: STEPS[0], details: b.details, page: b.page, reply: "" });
+    const id = "R-" + String(Math.max(...demo.items.map(x => +x.id.slice(2))) + 1).padStart(4, "0");
+    demo.items.unshift({ id, date: new Date().toISOString().slice(0, 10), title: b.title, status: "Received", details: b.details, page: b.page, reply: "" });
     return { ok: true, id };
   };
 
@@ -54,20 +59,21 @@
   const el = (t, c, x) => { const n = document.createElement(t); if (c) n.className = c; if (x) n.textContent = x; return n; };
 
   /* screens: the phone's own Back button works too */
-  const SCREENS = { home: "homeTitle", new: "newTitle", sent: "sentTitle", one: "oneTitle" };
+  const SCREENS = { home: "homeTitle", new: "newTitle", sent: "sentTitle", one: "oneTitle", desk: "deskTitle", job: "jobTitle" }, main = () => desk ? "desk" : "home";
   function show(name, push = true, id = null) {
-    $("install").classList.toggle("away", name !== "home");
+    $("install").classList.toggle("away", name !== main());
     if (push) history.pushState({ name, id }, "");
     $("gate").hidden = true; if (DEMO) $("demo").textContent = "Preview: nothing is sent";
     for (const s in SCREENS) $(s).hidden = s !== name;
-    $("back").hidden = name === "home"; document.body.classList.toggle("wide", name === "new");
+    $("back").hidden = name === main(); document.body.classList.toggle("wide", name === "new");
     if (name === "one") { current = items.find(i => i.id === id); if (!current) return show("home", false); drawOne(); }
-    if (name === "new") { if (CATS[id] && id !== cat) { cat = id; spot = null; } drawPage(); }
+    if (name === "job" && !desk.draw(id)) return show("desk", false);
+    if (name === "new") { if (CATS[id]) useCat(id); drawPage(); }
     if (name === "home") openCats(false);
     scrollTo(0, 0); $(SCREENS[name]).focus({ preventScroll: true });
   }
-  addEventListener("popstate", e => { if (session) show(e.state?.name || "home", false, e.state?.id); });
-  const goHome = () => { show("home"); loadList(); };
+  addEventListener("popstate", e => { if (session) show(e.state?.name || main(), false, e.state?.id); });
+  const goHome = () => { history.replaceState({ name: main() }, ""); show(main(), false); desk ? desk.load() : loadList(); };
   $("back").onclick = $("homeBtn").onclick = goHome;
   const openCats = on => { $("cats").hidden = !on; $("newBtn").setAttribute("aria-expanded", on); };
   $("newBtn").onclick = () => openCats($("cats").hidden);
@@ -80,10 +86,10 @@
     if (!r.ok) { session = ""; return false; }
     store.set(KEY, key);
     if (r.site) { $("site").textContent = r.site; document.title = cfg.studio + ": " + r.site; }
-    history.replaceState({ name: "home" }, "");
-    views = r.views || {};
-    $("page").replaceChildren(...[...r.pages, "Whole site"].map(p => new Option(p)));
-    show("home", false); restoreDraft(); loadList();
+    history.replaceState({ name: r.dev ? "desk" : "home" }, "");
+    if (r.dev) { desk = deskKit = deskKit || window.PortalDesk({ $, el, call, show, trail, talk, uploader, state, showPics, livePage }); show("desk", false); desk.load(); return true; }
+    desk = null; views = r.views || {}; pages = r.pages; pageCat = "";
+    restoreDrafts(); show("home", false); loadList();
     return true;
   }
 
@@ -93,18 +99,23 @@
     WORDS.forEach((w, i) => { const s = el("span", i < k || k === 3 ? "on" : i === k ? "now" : ""); s.append(el("i", "paw")); if (labels) s.append(el("em", "", w)); t.append(s); });
     return t;
   }
-  const step = i => Math.max(0, STEPS.indexOf(i.status));
+  /* what was said back and forth, oldest first */
+  function talk(notes, mine) {
+    return (notes || "").split(/\n\n(?=\d{4}-\d\d-\d\d \d\d:\d\d )/).map(x => /^(\S+) \S+ (Reply|Looks good|Change something|Note)(?:: ([\s\S]*))?$/.exec(x)).filter(Boolean).map(m => {
+      const li = el("li", (m[2] === "Reply") === mine ? "mine" : ""); li.append(el("small", "", ((m[2] === "Reply") === mine ? "You" : mine ? "Client" : cfg.studio) + " \u00b7 " + m[1] + (m[2] === "Looks good" || m[2] === "Change something" ? " \u00b7 " + m[2] : "")));
+      if (m[3] && !(m[2] === "Looks good" && m[3] === "approved")) li.append(el("p", "", m[3])); return li; });
+  }
 
   /* home */
   async function loadList() {
     if (!items.length) $("listMsg").textContent = "Loading\u2026";
     try {
       const r = await call({ action: "list" }); if (!r.ok) throw 0;
-      items = r.items; drawAsk(r.asks || []); $("listMsg").textContent = "";
+      items = r.items; drawAsk(r.asks || []); if (!$("one").hidden && current) { const now = items.find(i => i.id === current.id); if (now && now.status + now.notes !== current.status + current.notes && $("noteForm").hidden) { current = now; drawOne(); } } $("listMsg").textContent = "";
     } catch { $("listMsg").textContent = "Couldn't load your requests. Please try again in a minute."; return; }
-    const row = i => { const li = el("li", step(i) === 2 ? "ready" : ""), b = el("button"), d = el("div");
-      d.append(el("b", "", i.title), el("small", "", SAYS[step(i)])); b.append(d, trail(step(i))); b.onclick = () => show("one", true, i.id); li.append(b); return li; };
-    const openOnes = items.filter(i => step(i) < 3).sort((a, b) => (step(b) === 2) - (step(a) === 2)), done = items.filter(i => step(i) === 3);
+    const row = i => { const li = el("li", state(i).turn ? "ready" : ""), b = el("button"), d = el("div");
+      d.append(el("b", "", i.title), el("small", "", state(i).say)); b.append(d, trail(state(i).k)); b.onclick = () => show("one", true, i.id); li.append(b); return li; };
+    const openOnes = items.filter(i => state(i).k < 3).sort((a, b) => !!state(b).turn - !!state(a).turn), done = items.filter(i => state(i).k === 3);
     $("openList").replaceChildren(...openOnes.map(row)); $("doneList").replaceChildren(...done.map(row));
     $("openBox").hidden = !openOnes.length; $("doneBox").hidden = !done.length;
     const rest = done.length && !openOnes.length;
@@ -126,23 +137,24 @@
     }
     return p;
   }
-  function livePage(v) {
-    const sheet = el("div", "sheet"), f = el("iframe"), k = $("pane").clientWidth / PAGE_W;
-    f.title = "Your page with the change"; f.tabIndex = -1; f.setAttribute("sandbox", "allow-scripts allow-same-origin"); f.referrerPolicy = "no-referrer";
+  function livePage(v, width = $("pane").clientWidth) {
+    const sheet = el("div", "sheet"), f = el("iframe"), k = width / PAGE_W;
+    f.title = "The page"; f.tabIndex = -1; f.setAttribute("sandbox", "allow-scripts allow-same-origin"); f.referrerPolicy = "no-referrer";
     f.style.height = v.h + "px"; f.style.transform = `scale(${k})`; sheet.style.height = v.h * k + "px"; f.src = v.url; sheet.append(f, el("div", "tapper look"));
     if (v.y) { const pin = el("div", "pin"); pin.append(el("i", "paw")); pin.style.left = (v.x || 195) * k + "px"; pin.style.top = v.y * k + "px"; sheet.append(pin); }
     return sheet;
   }
   const shotCache = {};
   function drawReview() {
-    const r = current.review, id = current.id, page = String(current.page || "").split(":")[0], box = $("review"), pane = $("pane");
-    box.hidden = !r || step(current) < 2; pane.replaceChildren(); if (box.hidden) return;
+    const id = current.id, page = String(current.page || "").split(":")[0], box = $("review"), pane = $("pane"), k = state(current).k, now = k === 3 && views[page];
+    const r = now ? { ...current.review, url: now.url, h: now.h, y: current.review?.y || Number(/(\d+)px down/.exec(current.page)?.[1]) || 0, x: current.review?.x || 195 } : current.review;
+    box.hidden = !r || k < 2; pane.replaceChildren(); if (box.hidden) return;
     $("reviewPage").textContent = page;
     const live = r.url && /^https:\/\//.test(r.url) && r.h > 0, tabs = [];
     const shot = n => async () => {
       try {
-        if (!shotCache[id]) { pane.replaceChildren(el("p", "", "Loading\u2026")); const a = await call({ action: "shots", id }); if (!a.ok) throw 0; shotCache[id] = a.shots; }
-        const im = new Image(); im.alt = n === "before" ? "Before the change" : "After the change"; im.src = shotCache[id][n]; return im;
+        const key = id + ":" + (r.v || 0); if (!shotCache[key]) { pane.replaceChildren(el("p", "", "Loading\u2026")); const a = await call({ action: "shots", id, kind: "review" }); if (!a.ok) throw 0; shotCache[key] = a.shots; }
+        const im = new Image(); im.alt = n === "before" ? "Before the change" : "After the change"; im.src = shotCache[key][n]; return im;
       } catch { return el("p", "", "Couldn't load the picture. Please try again in a minute."); }
     };
     if (live) tabs.push(["See it", () => livePage(r)]);
@@ -161,11 +173,13 @@
   /* approving a sign-in: the client approves on their own phone; this only agrees the moment. Never a password or code. */
   let ask = null, askTimer = 0;
   function drawAsk(list) {
-    const was = ask; ask = list.find(a => a.status === "Ready") || list[0] || null; clearTimeout(askTimer);
+    const was = ask; ask = list.find(a => a.status === "Ready") || list.find(a => a.status === "Asked") || null; clearTimeout(askTimer);
     if (ask && was && ask.id === was.id && ask.status === was.status) { askTimer = setTimeout(checkAsk, 8000); return; } // unchanged: don't disturb screen readers
     $("askMsg").textContent = ""; $("askSteps").hidden = $("askLink").hidden = true; $("askYes").hidden = $("askNo").hidden = !ask || ask.status === "Ready";
     if (!ask) {
-      if (was?.status === "Ready") { $("askTitle").textContent = "Thank you!"; $("askText").textContent = "That's everything for now."; } else $("ask").hidden = true;
+      if (was?.status !== "Ready") { $("ask").hidden = true; return; }
+      const good = list.find(a => a.id === was.id)?.status === "Done"; $("askTitle").textContent = good ? "Thank you!" : "We ran out of time";
+      $("askText").textContent = good ? "That's everything for now." : "No problem. I'll ask again when I'm ready. If your phone asks about a sign-in now, say no.";
       return;
     }
     const ready = ask.status === "Ready", tap = ask.how === "approve", n = ask.service;
@@ -184,39 +198,60 @@
   }
   async function answerAsk(ready) {
     const a = ask; $("askYes").disabled = $("askNo").disabled = true; $("askMsg").textContent = "";
-    try { const r = await call({ action: "answer", id: a.id, ready }); if (!r.ok && r.error !== "expired") throw 0; drawAsk(r.ok && ready ? [{ ...a, status: "Ready" }] : []); }
+    try { const r = await call({ action: "answer", id: a.id, ready }); if (!r.ok && r.error !== "expired") throw 0; drawAsk(r.ok && ready ? [{ ...a, status: "Ready" }] : []); if (!r.ok) $("listMsg").textContent = "That one ran out of time. I'll ask again."; }
     catch { $("askMsg").textContent = "That didn't go through. Please try again."; }
     $("askYes").disabled = $("askNo").disabled = false;
   }
   $("askYes").onclick = () => answerAsk(true); $("askNo").onclick = () => answerAsk(false);
-  document.addEventListener("visibilitychange", () => { if (!document.hidden && session && !$("home").hidden) loadList(); });
+  document.addEventListener("visibilitychange", () => { if (document.hidden || !session) return; if (desk) desk.load(); else if (!$("home").hidden || !$("one").hidden) loadList(); });
 
   /* one request */
+  const showPics = (box, id, kind, btn) => async () => {
+    btn.disabled = true;
+    try { const a = await call({ action: "shots", id, kind }); if (!a.ok) throw 0; const got = Object.keys(a.shots).sort(); box.replaceChildren(...got.map(k => { const im = new Image(); im.src = a.shots[k]; im.alt = k; return im; })); btn.hidden = true; if (!got.length) box.textContent = "The pictures arrived by email."; }
+    catch { box.textContent = "Couldn't load the pictures. Please try again in a minute."; }
+    btn.disabled = false;
+  };
   function drawOne() {
-    const k = step(current);
-    pose($("onePose"), POSES[k]); $("laptop").hidden = k !== 2;
-    $("oneTitle").textContent = current.title; $("oneState").textContent = k === 2 ? "Take a look!" : SAYS[k]; $("oneTrail").replaceChildren(trail(k, true));
-    $("oneReply").hidden = !current.reply; $("oneReply").querySelector("p").textContent = current.reply || "";
-    $("oneAsk").textContent = current.details || current.title; $("oneMeta").textContent = [current.id, current.date, current.page].filter(Boolean).join(" \u00b7 ");
+    const st = state(current), k = st.k, asks = current.status === "Needs your answer", ready = k === 2;
+    pose($("onePose"), st.pose); $("laptop").hidden = !ready;
+    $("oneTitle").textContent = current.title; $("oneState").textContent = ready ? "Take a look!" : st.say; $("oneTrail").replaceChildren(trail(k, true));
+    $("oneReply").hidden = !current.reply; $("oneReply").querySelector("h2").textContent = asks ? "My question" : "Reply"; $("oneReply").querySelector("p").textContent = current.reply || "";
+    $("oneAsk").textContent = current.details || current.title; $("oneMeta").textContent = [current.id, current.date, String(current.page || "").split(":")[0]].filter(Boolean).join(" \u00b7 ");
+    const said = talk(current.notes, false); $("oneTalk").replaceChildren(...said); $("oneTalkBox").hidden = !said.some(x => x.className);
+    $("onePics").replaceChildren(); const pics = current.pics > 0 || /\(\d+ pictures?\)/.test(current.notes || ""); $("onePicsBtn").hidden = !pics; $("onePicsBtn").onclick = showPics($("onePics"), current.id, "sent", $("onePicsBtn"));
     drawReview();
-    $("good").hidden = k !== 2; $("noteBtn").hidden = k === 3; $("noteBtn").textContent = k === 2 ? "Change something" : "Add a note";
-    noteKind = k === 2 ? "change" : "note"; $("noteLabel").textContent = k === 2 ? "What should be different?" : "What would you like to add?";
-    $("noteForm").hidden = true; $("note").value = ""; $("oneMsg").textContent = "";
+    $("good").hidden = !ready; $("noteBtn").hidden = k === 3 || asks; $("noteBtn").textContent = ready ? "Change something" : "Add a note";
+    noteKind = ready ? "change" : "note"; $("noteLabel").textContent = ready ? "What should be different?" : asks ? "Your answer" : "What would you like to add?";
+    $("noteForm").hidden = !asks; $("note").value = ""; notePics.clear(); noteToken = ""; $("oneMsg").textContent = "";
   }
+  let noteToken = "";
   $("noteBtn").onclick = () => { $("noteBtn").hidden = true; $("good").hidden = true; $("noteForm").hidden = false; $("note").focus(); };
   async function sendNote(kind, text, button) {
     button.disabled = true; $("oneMsg").textContent = "";
-    const id = current.id;
+    const id = current.id, pics = kind === "approve" ? [] : notePics.list, print = JSON.stringify([id, kind, text, pics.length]);
+    if (noteToken.split("|")[1] !== print) noteToken = newToken() + "|" + print; // a retry of the same words is taken once; new words are new
     try {
-      const r = await call({ action: "note", id, kind, text }); if (!r.ok) throw 0;
-      current.status = r.status || current.status; drawOne();
-      if (kind !== "approve") $("oneState").textContent = "Got it, your note is on its way."; $("oneTitle").focus();
-    } catch { $("oneMsg").textContent = "That didn't go through. Please try again in a minute."; }
+      const r = await call({ action: "note", id, kind, text, token: noteToken.split("|")[0], images: pics.map(x => x.full), previews: pics.map(x => x.small) });
+      if (r.error === "busy") { $("oneMsg").textContent = "That's a lot of notes! Please try again later today, or call me."; throw null; }
+      if (r.error === "status") { $("oneMsg").textContent = "This one just changed. Here is the latest."; button.disabled = false; $("noteForm").hidden = true; return loadList(); }
+      if (!r.ok) throw 0;
+      noteToken = ""; notePics.clear(); $("note").value = ""; $("noteForm").hidden = true; current.status = r.status || current.status; if (kind === "change") current.reply = "";
+      drawOne(); if (kind !== "approve") $("oneState").textContent = "Got it, thank you!"; $("oneTitle").focus(); scrollTo(0, 0); loadList();
+    } catch (e) { if (e !== null) $("oneMsg").textContent = "That didn't go through. Nothing you typed was lost. Please try again in a minute."; }
     button.disabled = false;
   }
   $("good").onclick = () => sendNote("approve", "", $("good"));
   $("noteForm").addEventListener("submit", e => { e.preventDefault(); const t = $("note").value.trim();
-    if (!t) { $("oneMsg").textContent = "Please write a few words first."; return $("note").focus(); } sendNote(noteKind, t, $("noteSend")); });
+    if (!t && !notePics.list.length) { $("oneMsg").textContent = "Please write a few words first."; return $("note").focus(); }
+    const bad = unsafe(t); if (bad) { $("oneMsg").textContent = bad; return $("note").focus(); } sendNote(noteKind, t, $("noteSend")); });
+
+  // Catches the obvious slips before anything leaves the phone: ID and card numbers, birth dates, passwords.
+  function unsafe(t) {
+    const card = (t.match(/\b\d(?:[ -]?\d){12,15}\b/g) || []).some(x => [...x.replace(/\D/g, "")].reverse().reduce((n, d, i) => n + (i % 2 ? (d * 2 > 9 ? d * 2 - 9 : d * 2) : +d), 0) % 10 === 0);
+    const what = /\b\d{3}-\d{2}-\d{4}\b/.test(t) ? "a Social Security number" : card ? "a card number" : /\b(dob|d\.o\.b\.?|date of birth|birth ?date|born)\b.{0,14}\d/i.test(t) ? "someone's birth date" : /\bpass(word|code)\s*[:=]\s*\S/i.test(t) ? "a password" : "";
+    return what && `That looks like ${what}. Please take it out first. Private details can't go through here.`;
+  }
 
   /* tap the spot: the client's own page, shown at phone width, with a clear layer on top that catches the tap */
   const CATS = {
@@ -224,7 +259,15 @@
     add: { type: "Something new", page: true, head: "Where should it go?", ask: "What would you like to add?", hint: "A photo, a page, a person, an announcement\u2026" },
     fix: { type: "Something's broken", spot: true, head: "Tap the problem", ask: "What's going wrong?", hint: "What happened, and what did you expect instead?" },
     help: { type: "Question or IT help", head: "Ask away", ask: "How can I help?", hint: "Email, devices, accounts, or anything tech." } };
-  let cat = "change";
+  let cat = "change", pages = [], pageCat = "", drafts = {};
+  /* each kind of request keeps its own half-written text, pictures and tick */
+  function useCat(next) {
+    if (pageCat) keepDraft();
+    cat = next; const d = drafts[cat] || {};
+    $("details").value = d.details || ""; $("urgent").checked = !!d.urgent; reqPics.set(d.pics || []); spot = d.spot || null; $("formMsg").textContent = "";
+    if (pageCat !== cat) { pageCat = cat; $("page").replaceChildren(...[...(CATS[cat].page ? ["You choose", "A new page"] : []), ...pages, "Whole site"].map(p => new Option(p))); if (d.page) $("page").value = d.page; }
+  }
+  function keepDraft() { drafts[cat] = { details: $("details").value, urgent: $("urgent").checked, pics: reqPics.list.slice(), spot, page: $("page").value }; store.set(DRAFT, JSON.stringify(Object.fromEntries(Object.entries(drafts).map(([k, d]) => [k, { details: d.details }])))); }
   function drawPage() {
     const c = CATS[cat], v = c.spot && views[$("page").value];
     $("detailsLabel").textContent = c.ask; $("details").placeholder = c.hint;
@@ -242,69 +285,77 @@
   addEventListener("resize", () => { if (!$("new").hidden) drawPage(); });
 
   /* form */
-  const saveDraft = () => store.set(DRAFT, JSON.stringify({ details: $("details").value }));
-  function restoreDraft() { try { const d = JSON.parse(store.get(DRAFT)); if (d?.details) $("details").value = d.details; } catch {} }
-  $("details").addEventListener("input", saveDraft);
-  // The title is the start of what they wrote, cut at a sentence or a word.
-  function titleOf(t) { const a = t.split(/\n|[.!?](?=\s|$)/)[0].trim().replace(/\s+/g, " ") || t.trim().replace(/\s+/g, " "); return a.length <= 60 ? a : a.slice(0, 58).replace(/\s+\S*$/, "") + "\u2026"; }
+  function restoreDrafts() { drafts = {}; try { const d = JSON.parse(store.get(DRAFT)) || {}; for (const k in CATS) if (typeof d[k]?.details === "string") drafts[k] = { details: d[k].details }; } catch {} $("details").value = ""; }
+  $("details").addEventListener("input", keepDraft);
+  // The title is the start of what they wrote: whole sentences until there is enough to recognise it.
+  function titleOf(t) {
+    const line = t.trim().split("\n").find(x => x.trim().length > 14) || t, parts = line.trim().replace(/\s+/g, " ").split(/(?<=[.!?])\s+/); let a = parts.shift(); if (/^(hi|hello|hey)( there)?[!.,]*$/i.test(a) && parts.length) a = parts.shift();
+    while (parts.length && a.length < 18) a += " " + parts.shift();
+    a = a.replace(/^(hi|hello|hey)( there)?\s*,\s*/i, "").replace(/[.!,\s]+$/, "").replace(/^./, c => c.toUpperCase()); return a.length <= 60 ? a || "Request" : a.slice(0, 58).replace(/\s+\S*$/, "") + "\u2026";
+  }
 
   // Re-encode in the browser: smaller uploads, and photo location data is stripped.
-  async function shrink(file) {
+  async function shrink(file, side = 2000, room = 17e5) {
     const url = URL.createObjectURL(file);
     try {
       const img = new Image(); img.src = url; await img.decode();
-      let scale = Math.min(1, 2000 / Math.max(img.naturalWidth, img.naturalHeight)), out;
-      for (let q = .88, i = 0; i < 6; i++) {
+      let scale = Math.min(1, side / Math.max(img.naturalWidth, img.naturalHeight)), out;
+      for (let q = .88, i = 0; i < 8; i++) {
         const c = document.createElement("canvas");
         c.width = Math.max(1, Math.round(img.naturalWidth * scale)); c.height = Math.max(1, Math.round(img.naturalHeight * scale));
         const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
         out = c.toDataURL("image/jpeg", q);
-        if (out.length < 2e6) return out;
+        if (out.length < room) return out;
         scale *= .8; q -= .06;
       }
       return out;
     } finally { URL.revokeObjectURL(url); }
   }
-  async function addFiles(files) {
-    $("formMsg").textContent = "";
-    for (const f of files) {
-      if (shots.length >= MAX_FILES) { $("formMsg").textContent = "You can add up to 6 pictures per request."; break; }
-      try { shots.push(await shrink(f)); }
-      catch { $("formMsg").textContent = `"${f.name}" couldn't be opened as a picture. Try a screenshot of it instead.`; }
-    }
-    drawThumbs();
+  const thumbs = (list, box, drawn) => box.replaceChildren(...list.map((x, i) => {
+    const li = el("li"), im = new Image(), b = el("button", "", "\u00d7");
+    im.src = x.small; im.alt = "Picture " + (i + 1); b.type = "button"; b.setAttribute("aria-label", "Remove picture " + (i + 1));
+    b.onclick = () => { list.splice(i, 1); drawn(); }; li.append(im, b); return li; }));
+  /* one picture picker: a full copy goes by email, a small one is kept to look at in the portal */
+  function uploader(input, box, msg, max = MAX_FILES) {
+    const u = { list: [], draw: () => thumbs(u.list, $(box), u.draw), clear: () => u.set([]), set: a => { u.list = a; u.draw(); },
+      add: async files => {
+        $(msg).textContent = "";
+        for (const f of files) {
+          if (u.list.length >= max) { $(msg).textContent = max === 1 ? "One picture fits here." : `You can add up to ${max} pictures.`; break; }
+          try { u.list.push({ full: await shrink(f), small: await shrink(f, 1100, 4e5) }); }
+          catch { $(msg).textContent = `"${f.name}" isn't a picture I can open. Try a screenshot of it, or paste its words in the box.`; }
+        }
+        u.draw();
+      } };
+    $(input).addEventListener("change", e => { const f = [...e.target.files]; e.target.value = ""; u.add(f); });
+    return u;
   }
-  function drawThumbs() {
-    $("thumbs").replaceChildren(...shots.map((src, i) => {
-      const li = el("li"), im = new Image(), b = el("button", "", "\u00d7");
-      im.src = src; im.alt = "Picture " + (i + 1); b.type = "button"; b.setAttribute("aria-label", "Remove picture " + (i + 1));
-      b.onclick = () => { shots.splice(i, 1); drawThumbs(); }; li.append(im, b); return li;
-    }));
-  }
-  $("files").addEventListener("change", e => { const f = [...e.target.files]; e.target.value = ""; addFiles(f); });
-  const drop = $("drop");
+  const reqPics = uploader("files", "thumbs", "formMsg"), notePics = uploader("noteFiles", "noteThumbs", "oneMsg"), drop = $("drop");
   ["dragover", "dragleave", "drop"].forEach(ev => drop.addEventListener(ev, e => {
     e.preventDefault(); drop.classList.toggle("over", ev === "dragover");
-    if (ev === "drop") addFiles([...e.dataTransfer.files]);
+    if (ev === "drop") reqPics.add([...e.dataTransfer.files]);
   }));
   document.addEventListener("paste", e => {
-    const f = [...(e.clipboardData?.files || [])].filter(x => x.type.startsWith("image/"));
-    if (f.length && !$("new").hidden) { e.preventDefault(); addFiles(f); }
+    const f = [...(e.clipboardData?.files || [])].filter(x => x.type.startsWith("image/")), u = !$("new").hidden ? reqPics : !$("one").hidden && !$("noteForm").hidden ? notePics : null;
+    if (f.length && u) { e.preventDefault(); u.add(f); }
   });
 
+  let requestToken = "";
   $("reqForm").addEventListener("submit", async e => {
     e.preventDefault();
     const details = $("details").value.trim();
     if (!details) { $("formMsg").textContent = "Please say what you'd like first."; return $("details").focus(); }
-    const b = $("send"); b.disabled = true; b.textContent = "Sending\u2026"; $("formMsg").textContent = "";
-    requestToken = requestToken || newToken(); // same token on a retry, so it can't be filed twice
+    const bad = unsafe(details); if (bad) { $("formMsg").textContent = bad; return $("details").focus(); }
+    const b = $("send"), pics = reqPics.list; b.disabled = true; b.textContent = "Sending\u2026"; $("formMsg").textContent = "";
+    requestToken = requestToken || newToken(); // same token on a retry: filed once, and corrected if they changed the words
     const pg = $("page").value, c = CATS[cat], where = !c.spot && !c.page ? "Not about a page" : c.spot && spot && views[pg] ? `${pg}: ${Math.round(spot.x / PAGE_W * 100)}% across, ${spot.y}px down (phone view)` : pg;
     try {
       const r = await call({ action: "submit", token: requestToken, title: titleOf(details), details, type: c.type,
-        page: where, when: $("urgent").checked ? "Urgent" : "Whenever you can", images: shots });
+        page: where, when: $("urgent").checked ? "Urgent" : "Whenever you can", images: pics.map(x => x.full), previews: pics.map(x => x.small) });
+      if (r.error === "busy") { $("formMsg").textContent = "That's today's limit of requests. Your words are saved here, so please send this one tomorrow, or call me."; b.disabled = false; b.textContent = "Send it"; return; }
       if (!r.ok) throw new Error(r.error);
-      requestToken = ""; shots = []; spot = null; drawThumbs(); store.set(DRAFT, null); $("reqForm").reset();
-      $("sentTrail").replaceChildren(trail(0, true)); history.replaceState({ name: "home" }, ""); show("sent"); loadList();
+      requestToken = ""; spot = null; $("reqForm").reset(); reqPics.clear(); keepDraft(); delete drafts[cat]; pageCat = "";
+      $("sentTrail").replaceChildren(trail(0, true)); history.replaceState({ name: "home" }, ""); show("sent", false); $("back").hidden = false; loadList();
     } catch { $("formMsg").textContent = "That didn't go through. Nothing you typed was lost. Please try again in a minute."; }
     b.disabled = false; b.textContent = "Send it";
   });
@@ -318,7 +369,7 @@
     if (DEMO) $("demo").textContent = pinStep ? "Preview: no email is sent. Type any 6 numbers" : "Preview: nothing is sent";
     $("gateBtn").textContent = pinStep ? "Open my portal" : "Email me a code"; $("gateMsg").textContent = msg; $("otp").value = "";
   }
-  function signedOut(msg) { session = ""; items = []; ask = null; clearTimeout(askTimer); $("ask").hidden = true; store.set(KEY, null); for (const k in shotCache) delete shotCache[k]; $("site").textContent = ""; gate(false, msg); }
+  function signedOut(msg) { session = ""; desk?.stop(); desk = null; items = []; ask = null; current = null; clearTimeout(askTimer); $("ask").hidden = true; store.set(KEY, null); for (const k in shotCache) delete shotCache[k]; $("site").textContent = ""; gate(false, msg); }
   /* the real Google button; Google sends back a signed note saying who they are, and the backend checks it */
   async function googleIn(credential) {
     $("gateMsg").textContent = "";
@@ -341,7 +392,7 @@
     document.head.append(s);
   }
   $("gateBack").onclick = () => { waiting(null); gate(false); $("email").focus(); };
-  $("signOut").onclick = () => { call({ action: "signout" }).catch(() => {}); store.set(DRAFT, null); $("reqForm").reset(); shots = []; drawThumbs(); signedOut(""); };
+  $("signOut").onclick = $("deskOut").onclick = () => { call({ action: "signout" }).catch(() => {}); drafts = {}; pageCat = ""; store.set(DRAFT, null); $("reqForm").reset(); reqPics.clear(); signedOut(""); };
   $("gateForm").addEventListener("submit", async e => {
     e.preventDefault(); $("gateMsg").textContent = "";
     const pinStep = !$("askPin").hidden, b = $("gateBtn"), pin = $("otp").value.replace(/\D/g, "");
