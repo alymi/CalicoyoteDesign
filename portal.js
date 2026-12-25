@@ -150,7 +150,7 @@
     history.replaceState({ name: r.dev ? "desk" : "home" }, "");
     if (r.dev) { desk = deskKit = deskKit || window.PortalDesk({ openAs, $, el, call, show, trail, talk, uploader, state, showPics, livePage, drawMail }); show("desk", false); desk.load(); return true; }
     desk = null; views = r.views || {}; pages = r.pages; pageCat = "";
-    restoreDrafts(); setup = r.setup || ""; agreed = r.agreed !== false; drawSetupBtn(); show("home", false); loadList(); if (!agreed) show("agree"); else if (setup === "ask" && !store.get("setup-later")) show("setup");
+    restoreDrafts(); setup = r.setup || ""; agreed = r.agreed !== false; drawSetupBtn(); show("home", false); loadList(); if (!agreed) show("agree"); else if (setup === "ask") show("setup");
     return true;
   }
   /* the developer opens a client's portal, and leaves it again. Nothing from one view may be left over in the other. */
@@ -292,12 +292,12 @@
 
   /* first visit: which website is theirs? One question at a time, and always skippable. */
   let setup = "", setupAt = "site";
-  function drawSetupBtn() { $("setupBtn").hidden = agreed && !setup; $("setupBtn").textContent = !agreed ? "Read and sign the agreement" : setup === "ask" ? "Set up my website" : setup.none ? "I have a website now" : "My website: being connected"; }
+  function drawSetupBtn() { $("setupBtn").hidden = agreed && !setup; $("setupBtn").textContent = !agreed ? "Read and sign the agreement" : setup === "ask" ? "Set up my website" : setup.none ? "Add my website" : "My website: being connected"; }
   $("setupBtn").onclick = () => show("setup");
   function setupStep(at) {
     setupAt = at; const said = setup.site || "", W = {
       site: ["What's your website?", "Type its name or address.", "Next", "Not now"], host: ["Who is it with?", "Where you log in to change it or pay for it.", "", "I'm not sure"],
-      connected: ["You're all set!", "Your website is connected.", "Open my portal", ""], waiting: ["Got it, thank you!", "I'll connect your website and email you. You can send requests now.", "Open my portal", ""], none: ["That's fine!", "You can still send requests and messages.", "Open my portal", ""] }[at];
+      connected: ["You're all set!", "Your website is connected.", "Open my portal", ""], waiting: ["Got it, thank you!", "I'll connect your website and email you. You can send requests now.", "Open my portal", ""], none: ["That's fine!", "You can add it any time. Requests and messages work now.", "Open my portal", ""] }[at];
     $("setupTitle").textContent = W[0]; $("setupText").textContent = W[1]; $("setupNext").textContent = W[2]; $("setupNext").hidden = !W[2]; $("setupSkip").textContent = W[3]; $("setupSkip").hidden = !W[3];
     $("setupSite").hidden = $("setupNew").hidden = at !== "site"; if (at === "site") $("setupSite").value = said; $("setupHosts").hidden = at !== "host"; $("setupMsg").textContent = "";
     if (!$("setup").hidden) $("setupTitle").focus({ preventScroll: true });
@@ -314,7 +314,7 @@
     setupBusy = false; $("setupNext").disabled = false;
   }
   $("setupHosts").replaceChildren(...["GoDaddy", "Wix", "Squarespace", "WordPress", "Shopify", "Someone else"].map(h => { const b = el("button", "", h); b.type = "button"; b.onclick = () => tellSite({ site: setup.site, host: h }); return b; }));
-  $("setupSkip").onclick = () => setupAt === "host" ? tellSite({ site: setup.site, host: "Not sure" }) : (store.set("setup-later", "1"), goHome());
+  $("setupSkip").onclick = () => setupAt === "host" ? tellSite({ site: setup.site, host: "Not sure" }) : tellSite({ none: true });
   $("setupForm").addEventListener("submit", async e => {
     e.preventDefault(); if (setupAt === "host") return;
     if (setupAt !== "site") { $("setupNext").disabled = true; try { await open(session); } catch { goHome(); } $("setupNext").disabled = false; return; } // asks again, so their pages show up
@@ -649,7 +649,7 @@
     document.head.append(s);
   }
   $("gateBack").onclick = () => { waiting(null); gate(false); $("email").focus(); };
-  $("signOut").onclick = $("deskOut").onclick = () => { call({ action: "signout" }).catch(() => {}); drafts = {}; pageCat = ""; store.set(DRAFT, null); store.set("setup-later", null); $("reqForm").reset(); reqPics.clear(); signedOut(""); };
+  $("signOut").onclick = $("deskOut").onclick = () => { call({ action: "signout" }).catch(() => {}); drafts = {}; pageCat = ""; store.set(DRAFT, null); $("reqForm").reset(); reqPics.clear(); signedOut(""); };
   $("gateForm").addEventListener("submit", async e => {
     e.preventDefault(); $("gateMsg").textContent = "";
     const pinStep = !$("askPin").hidden, b = $("gateBtn"), pin = $("otp").value.replace(/\D/g, "");
