@@ -134,7 +134,7 @@
   addEventListener("popstate", e => { if (session) show(e.state?.name || main(), false, e.state?.id); });
   const goHome = () => { history.replaceState({ name: main() }, ""); show(main(), false); desk ? desk.load() : loadList(); };
   $("homeBtn").onclick = goHome;
-  $("back").onclick = () => { const s = history.state || {}; ["person", "job", "account", "web"].includes(s.from) && (desk || s.name === "biz") ? history.back() : goHome(); }; // one step back between linked screens
+  $("back").onclick = () => { const s = history.state || {}; ["person", "job", "account", "web"].includes(s.from) && (desk || ["biz", "agree"].includes(s.name)) ? history.back() : goHome(); }; // one step back between linked screens
   const openCats = on => { $("cats").hidden = !on; $("newBtn").setAttribute("aria-expanded", on); };
   $("newBtn").onclick = () => agreed ? openCats($("cats").hidden) : show("agree");
   $("another").onclick = () => { goHome(); openCats(true); };
