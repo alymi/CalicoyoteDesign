@@ -162,9 +162,9 @@
   async function leaveThem() { const who = acting; acting = ""; wipe(); document.body.classList.remove("asThem"); $("acting").hidden = true; try { if (await open(session)) { await desk.load(); show("person", true, who); } } catch { signedOut("Please sign in again."); } }
   $("actingLeave").onclick = leaveThem;
   // The same screens they see, but some buttons are the client's own word: they show under pink glass (portal.css has the same list) and do nothing. The backend refuses them too.
-  const THEIRS = "#agreeForm button.btn, #good, #noteBtn, #noteSend, #mailSend, #setupNext, #setupSkip, #setupForm button, #meOut, #signOut, #meList .side, #ask button";
+  const THEIRS = "#agreeForm button.btn, #good, #noteBtn, #noteSend, #mailSend, #setupNext, #setupSkip, #setupForm button, #meOut, #meDelete, #signOut, #meList .side, #ask button";
   const WHY = [["#agreeForm button.btn", "Only they can sign. A signature has to be their own."], ["#good", "Only they can approve the work."], ["#noteBtn, #noteSend", "A note here would be in their name. To write as yourself, press Leave, then Messages."], ["#mailSend", "This would be sent in their name. To write as yourself, press Leave, then Messages."],
-    ["#setupNext, #setupSkip, #setupForm button", "Only they can answer this. You can connect their website in the studio."], ["#meOut", "This would sign them out everywhere."], ["#signOut", "This is their sign out. Press Leave to go back to the studio."], ["#meList .side", "Connecting this needs their own login."], ["#ask button", "Only they can do this sign-in step."]];
+    ["#setupNext, #setupSkip, #setupForm button", "Only they can answer this. You can connect their website in the studio."], ["#meOut", "This would sign them out everywhere."], ["#meDelete", "Only they can delete their own account here. To remove a client yourself, press Leave, then Remove this client."], ["#signOut", "This is their sign out. Press Leave to go back to the studio."], ["#meList .side", "Connecting this needs their own login."], ["#ask button", "Only they can do this sign-in step."]];
   let whyFor = null;
   const hideWhy = () => { clearTimeout(actingTimer); whyFor?.removeAttribute("aria-describedby"); whyFor = null; $("why").hidden = true; };
   function showWhy(b) { // above the button, or below it when there is no room
@@ -183,13 +183,21 @@
   function nameTop(t, plain) { $("site").textContent = t; $("site").hidden = !t; $("site").disabled = !!plain; $("site").setAttribute("aria-label", plain ? t : t + ", my account"); document.querySelector(".top").classList.toggle("named", !!t); }
   $("site").onclick = () => { if ($("account").hidden) show("account"); };
   let accountFor = "";
+  $("meDelete").onclick = () => { const on = $("meDeleteBox").hidden; $("meDeleteBox").hidden = !on; $("meDelete").setAttribute("aria-expanded", on); $("meDeleteMsg").textContent = ""; if (on) $("meDeleteBox").scrollIntoView({ block: "center" }); };
+  $("meDeleteNo").onclick = () => { $("meDeleteBox").hidden = true; $("meDelete").setAttribute("aria-expanded", false); $("meDelete").focus(); };
+  $("meDeleteYes").onclick = async () => {
+    const all = [$("meDeleteYes"), $("meDeleteNo")]; all.forEach(b => { b.disabled = true; }); $("meDeleteMsg").textContent = ""; let ok = false;
+    try { ok = (await call({ action: "deleteme", sure: true })).ok; } catch {} all.forEach(b => { b.disabled = false; });
+    if (ok) { wipe(); signedOut("Your account is deleted."); } else if (session) $("meDeleteMsg").textContent = "That didn't go through. Please try again in a minute.";
+  };
   async function loadAccount() {
+    $("meDeleteBox").hidden = true; $("meDelete").setAttribute("aria-expanded", false); $("meDeleteText").textContent = "This removes your requests, messages, pictures, business details and signed agreement from the portal, for good. Your website stays online.";
     $("meMsg").textContent = $("svcMsg").textContent = ""; if (accountFor !== session) { $("meName").value = $("mePhone").value = $("meEmails").textContent = $("meSite").textContent = ""; $("meServices").hidden = $("meAgree").hidden = true; }
     const key = session; if (accountFor !== key) $("meSave").disabled = true; // a blank form must never replace what is saved
     try {
       const r = await call({ action: "account" }); if (!r.ok) throw 0; if (key !== session) return;
       if (accountFor !== key || !$("meForm").contains(document.activeElement)) { $("meName").value = r.name; $("mePhone").value = r.phone; $("meHealth").checked = !!r.health; healthNote(); } accountFor = key; $("meSave").disabled = false;
-      $("meEmails").textContent = r.emails.join(", "); $("meSite").textContent = r.site ? r.site.replace(/^https?:\/\//, "") : setup.site ? setup.site + " (being connected)" : "Not set up yet"; $("meSetup").hidden = !!r.site;
+      $("meEmails").textContent = r.emails.join(", "); if (r.emails.length > 1) $("meDeleteText").textContent += " It also removes it for everyone who signs in here: " + r.emails.join(", ") + "."; $("meSite").textContent = r.site ? r.site.replace(/^https?:\/\//, "") : setup.site ? setup.site + " (being connected)" : "Not set up yet"; $("meSetup").hidden = !!r.site;
       const have = Object.keys(r.business.saved).length; $("meBizText").textContent = have ? r.business.saved.name || "Your details are saved." : "Phone, hours, services and more, so your website stays right.";
       $("meAgree").hidden = !r.signed; if (r.signed) $("meSigned").textContent = `Signed by ${r.signed.name} on ${day(r.signed.at)}`;
       $("meServices").hidden = !r.services.length;

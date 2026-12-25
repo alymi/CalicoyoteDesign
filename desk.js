@@ -3,19 +3,19 @@ window.PortalDesk = ({ openAs, $, el, call, show, trail, talk, uploader, state, 
   const SAY = { "Received": "New", "In progress": "In progress", "Needs your answer": "Waiting for an answer", "Ready for your review": "Waiting for a yes", "Approved": "Approved: put it live", "Done": "Finished" };
   const bare = u => u.replace(/^https?:\/\//, "");
   const WAITING = ["Needs your answer", "Ready for your review"];
-  let items = [], clients = [], loose = [], sites = [], asks = [], mails = [], places = [], site = null, job = null, drawn = "", held = {}, timer = 0, loaded = false, armed = 0;
+  let items = [], clients = [], loose = [], sites = [], asks = [], mails = [], places = [], canRemove = false, nobody = 0, site = null, job = null, drawn = "", held = {}, timer = 0, loaded = false, armed = 0;
   const before = uploader("beforeFile", "beforeThumb", "jobMsg", 1), after = uploader("afterFile", "afterThumb", "jobMsg", 1);
 
   async function load() {
     clearTimeout(timer); timer = setTimeout(() => document.hidden ? 0 : load(), 45000);
     if (!loaded) $("deskMsg").textContent = "Loading\u2026";
-    try { const r = await call({ action: "board" }); if (!r.ok) throw 0; ({ items, clients, asks } = r); sites = r.sites || []; loose = r.loose || []; mails = r.messages || []; places = r.places || null; loaded = true; drawBoard(r.services || []); drawMail(); }
+    try { const r = await call({ action: "board" }); if (!r.ok) throw 0; ({ items, clients, asks } = r); sites = r.sites || []; loose = r.loose || []; mails = r.messages || []; places = r.places || null; canRemove = !!r.canRemove; nobody = r.nobody || 0; loaded = true; drawBoard(r.services || []); drawMail(); }
     catch { $("deskMsg").textContent = "Couldn't load. Please try again in a minute."; }
   }
   const calls = n => clients.find(c => c.name === n)?.display || n;
   const nameOf = c => c.display || c.business?.name || c.name;
   function drawBoard(services) {
-    $("deskLoose").hidden = !loose.length; $("deskLooseList").replaceChildren(...loose.map(x => el("li", "", x)));
+    $("deskLoose").hidden = !loose.length; $("deskLooseList").replaceChildren(...loose.map(x => el("li", "", x))); if ($("looseClear").disabled || !twice.on("looseClear")) twice("looseClear", "Clear what belongs to nobody", "Tap again to delete it for good", nobody > 0, "deskMsg", () => ({ action: "removenobody" }), "Cleared.");
     const row = i => { const li = el("li", WAITING.includes(i.status) || i.status === "Done" ? "" : "ready"), b = el("button"), d = el("div"), s = el("small", "", calls(i.client) + " \u00b7 " + (SAY[i.status] || i.status));
       if (/^urgent/i.test(i.when) && i.status !== "Done") s.prepend(el("b", "urgent", "Urgent \u00b7 "));
       d.append(el("b", "", i.title), s); b.append(d, trail(state(i).k)); b.onclick = () => show("job", true, i.id); li.append(b); return li; };
@@ -52,6 +52,18 @@ window.PortalDesk = ({ openAs, $, el, call, show, trail, talk, uploader, state, 
     $("services").replaceChildren(...services.map(x => new Option(x)));
   }
 
+  /* deleting for good always takes two taps */
+  const armedAt = {};
+  function twice(id, label, sure, shown, msg, body, done, after = () => {}) {
+    const b = $(id); armedAt[id] = 0; b.hidden = !shown; b.disabled = false; b.textContent = label;
+    b.onclick = async () => {
+      if (Date.now() - armedAt[id] > 8000) { armedAt[id] = Date.now(); b.textContent = sure; setTimeout(() => { if (armedAt[id] && Date.now() - armedAt[id] >= 8000 && !b.disabled) { armedAt[id] = 0; b.textContent = label; } }, 8100); return; }
+      armedAt[id] = 0; b.disabled = true; b.textContent = "Removing\u2026"; let ok = false; try { ok = (await call(body())).ok; } catch {}
+      if (ok) { after(); await load(); $("deskMsg").textContent = done; } else { b.disabled = false; b.textContent = label; $(msg).textContent = "That didn't go through. Please try again in a minute."; }
+    };
+  }
+  twice.on = id => Date.now() - (armedAt[id] || 0) < 8000;
+  const homeAgain = () => { history.replaceState({ name: "desk" }, ""); show("desk", false); };
   /* one website: its names, people, pages and services. id "" = a new one */
   const same = (a, b) => String(a || "").toLowerCase().replace(/\/+$/, "") === String(b || "").toLowerCase().replace(/\/+$/, ""), rows = t => t.split("\n").map(x => x.trim()).filter(Boolean);
   function pageRow(p = {}) {
@@ -72,7 +84,7 @@ window.PortalDesk = ({ openAs, $, el, call, show, trail, talk, uploader, state, 
     $("webName").value = p.names[0] || ""; $("webAlso").value = p.names.slice(1).join("\n"); $("webEmails").value = p.emails.join("\n"); $("webHealth").checked = !!p.health; $("webServices").value = p.services.map(x => x.name + (x.what ? " = " + x.what : "")).join("\n");
     $("webStart").value = p.pages.find(x => x.url)?.url || (id ? p.url : ""); $("webFindMsg").textContent = $("webMsg").textContent = ""; $("webPages").replaceChildren(...p.pages.map(pageRow)); people(); return true;
   }
-  function people() { const mine = site ? clients.filter(c => same(c.site, site)) : []; $("webPeopleBox").hidden = !mine.length; $("webPeople").replaceChildren(...mine.map(c => { const li = el("li"), b = el("button"), d = el("div"); d.append(el("b", "", nameOf(c))); b.append(d); b.type = "button"; b.onclick = () => show("person", true, c.name); li.append(b); return li; })); }
+  function people() { $("webRemoveMsg").textContent = ""; twice("webRemove", "Remove this website", "Tap again to remove this website for good", !!site && canRemove && !clients.some(c => same(c.site, site)), "webRemoveMsg", () => ({ action: "removesite", url: site }), "Website removed.", homeAgain); const mine = site ? clients.filter(c => same(c.site, site)) : []; $("webPeopleBox").hidden = !mine.length; $("webPeople").replaceChildren(...mine.map(c => { const li = el("li"), b = el("button"), d = el("div"); d.append(el("b", "", nameOf(c))); b.append(d); b.type = "button"; b.onclick = () => show("person", true, c.name); li.append(b); return li; })); }
   $("siteAdd").onclick = () => show("web", true, "");
   $("webUrl").onchange = () => { if (!$("webStart").value.trim()) $("webStart").value = $("webUrl").value.trim(); };
   $("webPageAdd").onclick = () => { const li = pageRow(); $("webPages").append(li); li.querySelector("input").focus(); };
@@ -108,6 +120,7 @@ window.PortalDesk = ({ openAs, $, el, call, show, trail, talk, uploader, state, 
     $("personSite").textContent = c.site ? bare(c.site) + (c.health ? " (HIPAA rules)" : "") : "Not connected yet"; $("personSite").disabled = !places?.some(p => same(p.url, c.site)); $("personSite").onclick = () => show("web", true, c.site);
     $("personPages").replaceChildren(...Object.entries(c.views).map(([p, v]) => { const li = el("li"); li.style.padding = "10px 0"; li.append(link(p, v.url)); return li; }));
     const also = clients.filter(x => c.site && x.site === c.site && x !== c).map(nameOf); $("personAlso").textContent = also.length ? "Also on this website: " + also.join(", ") : "";
+    $("personRemoveMsg").textContent = ""; twice("personRemove", "Remove this client", "Tap again to delete them and everything of theirs for good", canRemove, "personRemoveMsg", () => ({ action: "remove", client: name }), "Client removed.", homeAgain);
     $("personJobsBox").hidden = !mine.length; $("personJobs").replaceChildren(...mine.map(i => { const li = el("li"), b = el("button"), d = el("div"); d.append(el("b", "", i.title), el("small", "", i.id + " \u00b7 " + (SAY[i.status] || i.status))); b.append(d); b.onclick = () => show("job", true, i.id); li.append(b); return li; }));
     $("personServicesBox").hidden = !c.services?.length; $("personServices").replaceChildren(...(c.services || []).map(x => { const li = el("li"); li.style.padding = "10px 0"; li.append(el("b", "", x.name), el("small", "", x.what + " \u00b7 " + { connected: "Connected", waiting: "In progress", own: "They sign in themselves", connect: "Not connected" }[x.state])); return li; }));
     $("personBizBox").hidden = !biz.length; $("personBiz").replaceChildren(...biz.flatMap(([k, v]) => [el("dt", "", { name: "Name", about: "What they do", phone: "Phone", email: "Public email", address: "Address", hours: "Hours", services: "Services", team: "Team", social: "Social links" }[k] || k), el("dd", "", v)]));
