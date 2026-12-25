@@ -115,3 +115,4 @@ html::-webkit-scrollbar-track{margin:4px 0;background:#ecd9be}
 #pinHelp:not([hidden]){display:block}#pinHelp,#mailMsg:not(:empty){margin-top:14px}
 /* not open yet: under the same glass, with its label on top */
 .btn.soon{position:relative;display:grid;gap:4px;margin-top:26px;opacity:1;cursor:not-allowed}.soon::after{inset:-6px}.soon b{position:relative;z-index:2;justify-self:center;padding:2px 12px;border:2px solid var(--ink);border-radius:12px;background:#fff4f9;font:800 15px Nunito,sans-serif}#setupNew+.link{margin-top:20px}
+.how{width:max-content;max-width:100%;padding-top:10px}.how+.quiet{margin-top:4px}

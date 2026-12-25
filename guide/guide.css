@@ -1,7 +1,7 @@
 @font-face{font-family:Almendra;font-weight:700;src:url(../fonts/almendra-bold.woff2) format("woff2");font-display:swap}
 @font-face{font-family:Nunito;src:url(../fonts/nunito.woff2) format("woff2");font-weight:600 800;font-display:swap}
 :root{--ink:#3b2417;--teal:#125f5b;--pan:rgba(255,249,238,.92);--opal:linear-gradient(100deg,#f7c65f,#f49a55 42%,#ee9a86 70%,#8ccabf);--line:3px solid var(--ink)}
-*{box-sizing:border-box}html{background:#ecd9bf}
+*{box-sizing:border-box}html{scroll-behavior:smooth;background:#ecd9bf}
 body{margin:0;color:var(--ink);font:600 18px/1.5 Nunito,"Segoe UI",system-ui,sans-serif;isolation:isolate}
 body::before{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradient(rgba(255,244,226,.42),rgba(255,240,216,.66)),url(../img/meadow.webp) center/cover}
 h1,h2,h3{font-family:Almendra,Georgia,serif;font-weight:700;line-height:1.1;margin:0;text-wrap:balance}
@@ -10,6 +10,7 @@ header,main{max-width:1040px;margin:auto;padding:0 20px}
 header{display:grid;grid-template-columns:1fr 1.05fr;gap:28px;align-items:center;padding-top:44px;padding-bottom:20px}
 .brand{font:700 27px/1.1 Almendra,Georgia,serif;opacity:.6;margin-bottom:12px}h1{font-size:clamp(38px,6vw,58px);margin-bottom:14px}.hi p:not(.brand){max-width:34ch;font-size:20px}
 .btn{display:inline-block;margin-top:22px;padding:14px 28px;font:700 25px/1.1 Almendra,Georgia,serif;color:var(--ink);text-decoration:none;background:var(--opal);border:var(--line);border-radius:26px;box-shadow:0 5px 0 var(--ink)}.btn:active{transform:translateY(4px);box-shadow:0 1px 0 var(--ink)}
+nav{max-width:1040px;margin:14px auto 0;padding:0 20px;display:flex;flex-wrap:wrap;gap:10px}nav a{padding:8px 16px;background:var(--pan);border:2px solid var(--ink);border-radius:16px;color:var(--ink);text-decoration:none}nav a:hover{background:#fff}
 section{padding-top:52px}section>h2{width:max-content;max-width:100%;padding:9px 46px 12px 24px;font-size:clamp(28px,4.4vw,36px);background:var(--ink);color:#fff4e0;clip-path:polygon(0 0,100% 0,calc(100% - 24px) 100%,0 100%)}
 ol{list-style:none;margin:30px 0 0;padding:0;display:grid;gap:34px}
 li{display:grid;grid-template-columns:1fr 1fr;gap:20px 48px;align-items:center}
@@ -22,3 +23,4 @@ h3{font-size:28px;margin-bottom:8px}
 footer{max-width:1040px;margin:auto;padding:0 20px 36px;font-size:16px}
 @media(max-width:720px){header,li,.next{grid-template-columns:minmax(0,1fr)}header{padding-top:26px;gap:18px}li:nth-child(even) .say{order:0}section{padding-top:40px}.pic{max-width:300px}ol{gap:28px}}
 @media print{body::before{display:none}li,.next{break-inside:avoid}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
