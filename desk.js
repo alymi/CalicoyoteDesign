@@ -57,13 +57,13 @@ window.PortalDesk = ({ openAs, $, el, call, show, trail, talk, uploader, state, 
   const FIX = { agent: ["Ask an agent", "An agent will work on it and save a draft for you to check."], idle: ["Ask an agent", "It is marked in progress, but nobody is working on it. Ignore this if you are doing it yourself."], redo: ["Ask an agent to redo it", "An agent will make the change again and save a new draft. The client approves the new one."], pages: ["Fix it", "This copies the page list from the website's entry."], unlink: ["Unlink it", "The sign-in step stays. Only the wrong link goes."],
     research: ["Ask an agent", "An agent finds out how it is connected. You check that before any client sees it."], newservice: ["Add it for everyone", "An agent found this. Open the page and check it is the real one. Then every client can connect it."],
     person: ["Open their page", "Change this in the Sheet: agents never rename people or move emails."], addsite: ["Add this website", "Add it to your list and they are linked again."], connect: ["Go to Connect a website", "Choose their website there. The request then starts by itself."], clear: ["Show me the button", "Nobody owns this any more. \"Clear what belongs to nobody\" deletes it for good, so it needs you."] };
-  /* once for each new website: copy it into the work folder, then give the publisher its key */
+  /* once for each new website: one line copies it into the work folder and gives the publisher its key */
   function setupCard(x, box) {
     const m = el("p", "msg"), away = el("button", "link", "Put it away"); m.setAttribute("role", "status"); away.type = "button"; away.onclick = () => fixIt(x, away, m);
     if (x.builder) return box.append(el("p", "", "The pages live inside " + x.builder + ". Make approved changes there, then press Mark finished on the request."), m, away);
-    const copy = link("1. Copy the website in", "https://github.com/alymi/client-sites/actions/workflows/import.yml"), key = el("button", "btn small lite", "2. Copy the connect command"), line = "node G:/WebsiteWork/client-publisher/tools/connect-site.mjs " + x.to; copy.className = "btn small"; key.type = "button";
-    key.onclick = async () => { let ok = true; try { await navigator.clipboard.writeText(line); } catch { ok = false; } m.className = "msg soft"; m.textContent = ok ? "Copied. Paste it into Claude Code with ! in front." : line; };
-    box.append(el("p", "", "Two steps, once. For the first, press Run workflow on GitHub and type " + x.to + "."), copy, el("p", "looseMore", "The second lets the publisher reach this website. The key is kept where agents can't read it."), key, m, away);
+    const key = el("button", "btn small", "Copy the setup line"), line = "! node G:/WebsiteWork/client-publisher/tools/connect-site.mjs " + x.to; key.type = "button";
+    key.onclick = async () => { let ok = true; try { await navigator.clipboard.writeText(line); } catch { ok = false; } m.className = "msg soft"; m.textContent = ok ? "Copied. Now paste it into Claude Code." : line; };
+    box.append(el("p", "", "One line sets it all up, once. The client does nothing."), key, m, away);
   }
   function drawLoose(force) {
     const now = JSON.stringify(loose); if (now === looseDrawn && !force && $("deskLooseList").children.length === loose.length) return; looseDrawn = now;
