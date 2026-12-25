@@ -15,7 +15,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Calicoyote">
 <link rel="preload" href="fonts/almendra-bold.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="portal.css?v=11">
+<link rel="stylesheet" href="portal.css?v=12">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -71,6 +71,20 @@
     <button id="signOut" class="link quiet">Sign out</button>
   </section>
 
+  <section id="agree" hidden>
+    <h1 id="agreeTitle" class="page" tabindex="-1"></h1><p id="agreeText" class="fine"></p>
+    <div id="agreeBox" class="panel agree" tabindex="0" role="region" aria-labelledby="agreeTitle"></div>
+    <form id="agreeForm" class="panel" novalidate hidden>
+      <label class="tick" for="agreeRead"><input id="agreeRead" type="checkbox"> I've read this and I agree to it</label>
+      <label class="tick" for="agreeAi"><input id="agreeAi" type="checkbox"> I understand that AI tools are used in this work</label>
+      <label class="label" for="agreeName">Type your full name to sign</label><input id="agreeName" maxlength="80" autocomplete="name">
+      <label class="label" for="agreeFor">Business you're signing for</label><input id="agreeFor" maxlength="80" autocomplete="organization">
+      <p id="agreeMsg" class="msg" role="alert"></p>
+      <button id="agreeBtn" class="btn">Sign</button>
+      <button type="button" id="agreeAsk" class="link">I have a question first</button>
+    </form>
+  </section>
+
   <section id="setup" hidden>
     <img class="coyote" src="img/hello.webp" alt="" width="1000" height="527">
     <form id="setupForm" class="panel mid" novalidate>
@@ -95,6 +109,7 @@
       <button id="meSave" class="btn lite" disabled>Save</button><p id="meMsg" class="msg soft" role="status"></p>
     </form>
     <h2 class="gap2">My website</h2><div class="panel"><p id="meSite"></p><button type="button" id="meSetup" class="btn lite">Set up my website</button></div>
+    <div id="meAgree" hidden><h2 class="gap2">My agreement</h2><div class="panel"><p id="meSigned"></p><button type="button" id="meRead" class="btn lite">Read it</button></div></div>
     <div id="meServices" hidden><h2 class="gap2">My services</h2><ul id="meList" class="panel list"></ul><p id="svcMsg" class="msg" role="alert"></p>
     <p class="fine">You never need to give me a password. Connecting adds me as a helper, and you can remove me any time.</p></div>
     <button type="button" id="meOut" class="link quiet">Sign out on all my devices</button>
@@ -209,8 +224,8 @@
       <div><h2>Keep this on your phone</h2><p id="installHow"></p><button id="installBtn" class="btn small" hidden>Install app</button></div>
     </div>
 </main>
-<script src="config.js?v=11"></script>
-<script src="desk.js?v=11"></script>
-<script src="portal.js?v=11"></script>
+<script src="config.js?v=12"></script>
+<script src="desk.js?v=12"></script>
+<script src="portal.js?v=12"></script>
 </body>
 </html>
