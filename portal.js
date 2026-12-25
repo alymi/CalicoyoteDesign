@@ -8,6 +8,7 @@
     "Needs your answer": { k: 1, say: "I have a question for you", pose: "hello", turn: true }, "Ready for your review": { k: 2, say: "Ready for you to look at", pose: "review", turn: true },
     "Approved": { k: 2.5, say: "Approved, finishing it now", pose: "working" }, "Done": { k: 3, say: "Finished", pose: "done" } };
   const WORDS = ["Sent", "Working", "Ready", "Done"], state = i => STATES[i.status] || STATES.Received;
+  let actingName = "", actingTimer = 0, acting = ""; // the client whose portal the developer has opened
   let session = "", email = "", views = {}, items = [], spot = null, current = null, noteKind = "note", desk = null, deskKit = null;
 
   // Demo backend: only ever on the developer's own computer, so a real client can never get a pretend "sent".
@@ -24,9 +25,11 @@
       else setTimeout(() => { demo.asks[0].status = "Done"; }, 7000); // pretend the sign-in finished
       return { ok: true };
     }
-    if (b.action === "account") return { ok: true, signed: demo.signed || null, name: "", phone: "", emails: ["you@example.com"], you: "you@example.com", site: "https://example.com", services: [{ name: "GoDaddy", what: "Website hosting", state: "connected" }, { name: "Yelp", what: "Reviews", state: "connect" }, { name: "PayPal", what: "Payments", state: "own" }] };
+    if (b.action === "account") return { ok: true, business: { saved: demo.biz || {}, canFill: true, look: demo.look || "", found: demo.look === "Ready" ? { name: "Your Website", phone: "(555) 010-0100", hours: "Monday to Friday, 9 to 5" } : {} }, signed: demo.signed || null, name: "", phone: "", emails: ["you@example.com"], you: "you@example.com", site: "https://example.com", services: [{ name: "GoDaddy", what: "Website hosting", state: "connected" }, { name: "Yelp", what: "Reviews", state: "connect" }, { name: "PayPal", what: "Payments", state: "own" }] };
     if (b.action === "agreement") return { ok: true, print: "demo", signed: demo.signed || null, sections: [["How I use AI", ["This is a preview. The real wording shows once you sign in."]]] };
     if (b.action === "sign") { demo.signed = { name: b.name, at: new Date().toISOString() }; return { ok: true, signed: demo.signed }; }
+    if (b.action === "fill") { demo.look = "Looking"; setTimeout(() => { demo.look = "Ready"; }, 5000); return { ok: true }; }
+    if (b.action === "business") { demo.biz = b.data; demo.look = ""; return { ok: true, differs: [] }; }
     if (b.action === "profile" || b.action === "signoutall") return { ok: true };
     if (b.action === "access") return { ok: true, state: "waiting" };
     if (b.action === "setup") return { ok: true, state: b.none ? "none" : b.host ? "waiting" : "host" };
@@ -53,7 +56,7 @@
     if (DEMO) return demoCall(body);
     if (!cfg.endpoint) throw new Error("not connected");
     // A plain-text body avoids a CORS preflight, which Apps Script cannot answer.
-    const r = await fetch(cfg.endpoint, { method: "POST", body: JSON.stringify({ session, ...body }) });
+    const r = await fetch(cfg.endpoint, { method: "POST", body: JSON.stringify({ session, ...(acting ? { as: acting } : {}), ...body }) });
     if (!r.ok) throw new Error("HTTP " + r.status);
     const out = await r.json();
     if (out.error === "login" && session) signedOut("Please sign in again.");
@@ -69,17 +72,20 @@
   const el = (t, c, x) => { const n = document.createElement(t); if (c) n.className = c; if (x) n.textContent = x; return n; };
 
   /* screens: the phone's own Back button works too */
-  const SCREENS = { home: "homeTitle", new: "newTitle", sent: "sentTitle", one: "oneTitle", agree: "agreeTitle", setup: "setupTitle", account: "accountTitle", mail: "mailTitle", desk: "deskTitle", job: "jobTitle" }, main = () => desk ? "desk" : "home";
+  const SCREENS = { home: "homeTitle", new: "newTitle", sent: "sentTitle", one: "oneTitle", agree: "agreeTitle", setup: "setupTitle", account: "accountTitle", biz: "bizTitle", person: "personTitle", mail: "mailTitle", desk: "deskTitle", job: "jobTitle" }, main = () => desk ? "desk" : "home";
   function show(name, push = true, id = null) {
-    if (!agreed && ["new", "setup"].includes(name)) name = "agree"; // nothing starts before they sign
+    if (desk ? !["desk", "job", "person", "mail"].includes(name) : ["desk", "job", "person"].includes(name)) name = main(); // an old Back step from the other view
+    if (!agreed && ["new", "setup", "biz"].includes(name)) name = "agree"; // nothing starts before they sign
     $("install").classList.toggle("away", name !== main());
-    if (push) history.pushState({ name, id }, "");
+    if (push) history.pushState({ name, id, from: Object.keys(SCREENS).find(s => !$(s).hidden) || "" }, "");
     $("gate").hidden = true; if (DEMO) $("demo").textContent = "Preview: nothing is sent";
     for (const s in SCREENS) $(s).hidden = s !== name;
     $("back").hidden = name === main(); document.body.classList.toggle("wide", name === "new");
     if (name === "one") { current = items.find(i => i.id === id); if (!current) return show("home", false); drawOne(); }
     if (name === "mail") openMail(desk ? id : "");
     if (name === "job" && !desk.draw(id)) return show("desk", false);
+    if (name === "person" && !desk?.person(id)) return show(main(), false);
+    if (name === "biz") openBiz(); else clearTimeout(bizTimer);
     if (name === "new") { if (CATS[id]) useCat(id); drawPage(); }
     if (name === "agree") loadAgreement(); if (name === "setup") setupStep("site"); if (name === "account") loadAccount(); if (name === "home") openCats(false);
     scrollTo(0, 0); $(SCREENS[name]).focus({ preventScroll: true });
@@ -103,7 +109,7 @@
     box.replaceChildren(...list.map(m => { const mine = m.us === !!desk, li = el("li", mine ? "mine" : ""); li.append(el("small", "", (mine ? "You" : desk ? "Client" : cfg.studio) + " \u00b7 " + m.date), el("p", "", m.text)); return li; }));
     box.lastElementChild?.scrollIntoView({ block: "center" });
     const fresh = list.filter(m => m.us !== !!desk && !m.seen);
-    if (fresh.length) call({ action: "seen", client: mailWho, id: fresh.at(-1).id }).then(r => { if (r.ok) { fresh.forEach(m => { m.seen = true; }); drawMailBtn(); } }).catch(() => {});
+    if (fresh.length && !acting) call({ action: "seen", client: mailWho, id: fresh.at(-1).id }).then(r => { if (r.ok) { fresh.forEach(m => { m.seen = true; }); drawMailBtn(); } }).catch(() => {});
   }
   const drawMailBtn = () => { const n = mails.filter(m => m.us && !m.seen).length; $("mailBtn").textContent = n ? `Messages: ${n} new` : "Messages"; $("mailBtn").classList.toggle("lite", !n); };
   $("mailBtn").onclick = () => show("mail");
@@ -126,7 +132,8 @@
   });
   addEventListener("popstate", e => { if (session) show(e.state?.name || main(), false, e.state?.id); });
   const goHome = () => { history.replaceState({ name: main() }, ""); show(main(), false); desk ? desk.load() : loadList(); };
-  $("back").onclick = $("homeBtn").onclick = goHome;
+  $("homeBtn").onclick = goHome;
+  $("back").onclick = () => { const s = history.state || {}; ["person", "job", "account"].includes(s.from) && (desk || s.name === "biz") ? history.back() : goHome(); }; // one step back between linked screens
   const openCats = on => { $("cats").hidden = !on; $("newBtn").setAttribute("aria-expanded", on); };
   $("newBtn").onclick = () => agreed ? openCats($("cats").hidden) : show("agree");
   $("another").onclick = () => { goHome(); openCats(true); };
@@ -136,14 +143,28 @@
     session = key;
     const r = await call({ action: "hello" });
     if (!r.ok) { session = ""; return false; }
+    document.body.classList.toggle("asThem", !!r.acting); $("acting").hidden = !r.acting; if (r.acting) $("actingText").textContent = actingName = `${r.brand || r.name}'s portal`;
     store.set(KEY, key); if (r.device) store.set("portal-device", r.device);
     const site = (r.site || "").replace(/^https?:\/\//, ""); nameTop(r.dev ? "Studio" : r.brand || site || "My account", !!r.dev); if (site && !r.dev) document.title = cfg.studio + ": " + (r.brand || site);
     history.replaceState({ name: r.dev ? "desk" : "home" }, "");
-    if (r.dev) { desk = deskKit = deskKit || window.PortalDesk({ $, el, call, show, trail, talk, uploader, state, showPics, livePage, drawMail }); show("desk", false); desk.load(); return true; }
+    if (r.dev) { desk = deskKit = deskKit || window.PortalDesk({ openAs, $, el, call, show, trail, talk, uploader, state, showPics, livePage, drawMail }); show("desk", false); desk.load(); return true; }
     desk = null; views = r.views || {}; pages = r.pages; pageCat = "";
     restoreDrafts(); setup = r.setup || ""; agreed = r.agreed !== false; drawSetupBtn(); show("home", false); loadList(); if (!agreed) show("agree"); else if (setup === "ask") show("setup");
     return true;
   }
+  /* the developer opens a client's portal, and leaves it again. Nothing from one view may be left over in the other. */
+  function wipe() { desk?.stop(); desk = null; items = []; mails = []; current = null; spot = null; drafts = {}; pageCat = ""; $("reqForm").reset(); reqPics.clear(); for (const k in shotCache) delete shotCache[k]; accountFor = bizFor = ""; bizDiffs = []; clearTimeout(bizTimer); clearTimeout(askTimer); agreement = null; $("openList").replaceChildren(); $("doneList").replaceChildren(); }
+  async function openAs(name) {
+    acting = name; let ok = false; const kit = desk; try { ok = (await call({ action: "hello" })).ok; } catch {} if (!ok) { acting = ""; return false; }
+    kit.stop(); wipe(); if (await open(session)) return true; leaveThem(); return true;
+  }
+  async function leaveThem() { const who = acting; acting = ""; wipe(); document.body.classList.remove("asThem"); $("acting").hidden = true; try { if (await open(session)) { await desk.load(); show("person", true, who); } } catch { signedOut("Please sign in again."); } }
+  $("actingLeave").onclick = leaveThem;
+  // The same screens they see, but some buttons are the client's own word: they show under pink glass (portal.css has the same list) and do nothing. The backend refuses them too.
+  const THEIRS = "#agreeForm button.btn, #good, #noteBtn, #noteSend, #mailSend, #setupNext, #setupSkip, #setupForm button, #meOut, #signOut, #meList .side, #ask button";
+  const onlyThem = e => { if (!acting || !(e.type === "submit" ? e.target.matches("#agreeForm, #noteForm, #mailForm, #setupForm") : e.target.closest?.(THEIRS))) return;
+    e.preventDefault(); e.stopImmediatePropagation(); $("actingText").textContent = "Only they can do that"; clearTimeout(actingTimer); actingTimer = setTimeout(() => { $("actingText").textContent = actingName; }, 2500); };
+  addEventListener("click", onlyThem, true); addEventListener("submit", onlyThem, true);
 
   /* their name at the top opens My account: who they are, their website and its services. No password is ever asked for. */
   function nameTop(t, plain) { $("site").textContent = t; $("site").hidden = !t; $("site").disabled = !!plain; $("site").setAttribute("aria-label", plain ? t : t + ", my account"); document.querySelector(".top").classList.toggle("named", !!t); }
@@ -156,6 +177,7 @@
       const r = await call({ action: "account" }); if (!r.ok) throw 0; if (key !== session) return;
       if (accountFor !== key || !$("meForm").contains(document.activeElement)) { $("meName").value = r.name; $("mePhone").value = r.phone; $("meHealth").checked = !!r.health; healthNote(); } accountFor = key; $("meSave").disabled = false;
       $("meEmails").textContent = r.emails.join(", "); $("meSite").textContent = r.site ? r.site.replace(/^https?:\/\//, "") : setup.site ? setup.site + " (being connected)" : "Not set up yet"; $("meSetup").hidden = !!r.site;
+      const have = Object.keys(r.business.saved).length; $("meBizText").textContent = have ? r.business.saved.name || "Your details are saved." : "Phone, hours, services and more, so your website stays right.";
       $("meAgree").hidden = !r.signed; if (r.signed) $("meSigned").textContent = `Signed by ${r.signed.name} on ${day(r.signed.at)}`;
       $("meServices").hidden = !r.services.length;
       $("meList").replaceChildren(...r.services.map(x => { const li = el("li"), d = el("div"); d.append(el("b", "", x.name), el("small", "", x.what)); li.append(d);
@@ -174,7 +196,50 @@
     if (phone && !/^[\d\s()+.x-]{7,30}$/i.test(phone)) return void ($("meMsg").textContent = "Please check the phone number.");
     $("meSave").disabled = true; let t = "Saved."; try { const r = await call({ action: "profile", name, phone, health: $("meHealth").checked }); if (!r.ok) throw 0; } catch { t = "That didn't save. Please try again in a minute."; } $("meMsg").textContent = t; $("meSave").disabled = false;
   });
-  $("meSetup").onclick = () => show("setup");
+  $("meSetup").onclick = () => show("setup"); $("meBiz").onclick = () => show("biz");
+
+  /* My business: public facts. The helper only suggests; nothing is kept until they press Save. */
+  const BIZ = ["name", "about", "phone", "email", "address", "hours", "services", "team", "social"], bizLabel = k => document.querySelector(`label[for="biz-${k}"]`).firstChild.textContent.trim(), squash = s => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  let bizTimer = 0, bizFor = "", bizSaved = {}, bizShown = "", bizDiffs = [];
+  const bizNow = () => Object.fromEntries(BIZ.map(k => [k, $("biz-" + k).value.trim()])), bizDirty = () => BIZ.some(k => $("biz-" + k).value.trim() !== (bizSaved[k] || ""));
+  function openBiz() { $("bizMsg").textContent = ""; $("bizMsg").className = "msg"; $("bizDiff").hidden = true; bizShown = ""; loadBiz(); }
+  async function loadBiz() {
+    clearTimeout(bizTimer); const key = session; if (bizFor !== key) { bizSaved = {}; BIZ.forEach(k => { $("biz-" + k).value = ""; clearSay(k); }); $("bizSave").disabled = true; }
+    try {
+      const r = await call({ action: "account" }); if (!r.ok) throw 0; if (key !== session || $("biz").hidden) return;
+      const b = r.business; if (bizFor !== key || !bizDirty()) { bizSaved = b.saved; BIZ.forEach(k => { $("biz-" + k).value = b.saved[k] || ""; }); } bizFor = key; $("bizSave").disabled = false;
+      const looking = b.look === "Looking"; $("bizFill").disabled = looking || !b.canFill; $("bizFill").textContent = looking ? "Reading your website\u2026" : b.look ? "Read it again" : "Fill this in for me";
+      $("bizFillText").textContent = !b.canFill ? "Once your website is connected, I can fill this in for you. You can type it in now." : looking ? "This can take a few minutes. You can keep typing, or come back later." : b.look === "Ready" ? "Here's what your website says. Check it, then press Save." : b.look === "Failed" ? "I couldn't read it this time. Please try again, or type it in." : "I can read your website and fill this in. You check it before anything is saved.";
+      if (b.look === "Ready" && bizShown !== JSON.stringify(b.found)) { bizShown = JSON.stringify(b.found); suggest(b.found); }
+      if (looking) bizTimer = setTimeout(loadBiz, 6000);
+    } catch { if (!$("biz").hidden) { $("bizMsg").textContent = "Couldn't load your details. Please try again in a minute."; } }
+  }
+  const clearSay = k => { $("new-" + k).hidden = $("say-" + k).hidden = true; $("say-" + k).replaceChildren(); };
+  function suggest(found) { // blanks are filled in; what they typed stays, with the website's version beside it
+    BIZ.forEach(k => { clearSay(k); const f = $("biz-" + k), v = found[k]; if (!v || squash(v) === squash(f.value)) return;
+      if (!f.value.trim()) { f.value = v; $("new-" + k).hidden = false; return; }
+      const b = el("button", "link", "Use this"); b.type = "button"; b.setAttribute("aria-label", "Use this for " + bizLabel(k)); b.onclick = () => { f.value = v; clearSay(k); f.focus(); };
+      $("say-" + k).append(el("small", "", "Your website says:"), el("p", "", v), b); $("say-" + k).hidden = false; });
+  }
+  $("bizFill").onclick = async () => {
+    const m = $("bizMsg"); m.className = "msg"; m.textContent = ""; $("bizFill").disabled = true;
+    try { const r = await call({ action: "fill" }); if (!r.ok) throw r.error; bizShown = ""; await loadBiz(); }
+    catch (e) { m.textContent = e === "busy" ? "That's enough tries for today. You can type it in." : "That didn't start. Please try again, or type it in."; $("bizFill").disabled = false; }
+  };
+  $("bizForm").addEventListener("submit", async e => {
+    e.preventDefault(); const data = bizNow(), m = $("bizMsg"), bad = Object.values(data).map(unsafe).find(Boolean); m.className = "msg"; m.textContent = bad || ""; if (bad) return;
+    $("bizSave").disabled = true;
+    try {
+      const r = await call({ action: "business", data }); if (r.error === "busy") { m.textContent = "That's a lot of changes. Please try again later today."; $("bizSave").disabled = false; return; } if (!r.ok) throw 0;
+      bizSaved = data; BIZ.forEach(clearSay); m.className = "msg soft"; m.textContent = "Saved."; bizDiffs = r.differs; $("bizDiff").hidden = !bizDiffs.length;
+      $("bizDiffList").replaceChildren(...bizDiffs.map(d => { const li = el("li"); li.style.padding = "10px 0"; li.append(el("b", "", bizLabel(d.key)), el("small", "", d.site)); return li; })); loadBiz();
+    } catch { m.textContent = "That didn't save. Nothing you typed was lost. Please try again in a minute."; }
+    $("bizSave").disabled = false;
+  });
+  $("bizSend").onclick = () => { // an ordinary request, which they read and send themselves
+    show("new", true, "change"); $("page").value = "Whole site"; spot = null; drawPage();
+    $("details").value = "Please update my website to match my business details.\n\n" + bizDiffs.map(d => `${bizLabel(d.key)}\nNow: ${d.site}\nChange to: ${d.mine}`).join("\n\n"); keepDraft();
+  };
   $("meOut").onclick = async () => { $("meOut").disabled = true; try { const r = await call({ action: "signoutall" }); if (!r.ok) throw 0; signedOut("You're signed out everywhere."); } catch { $("meMsg").textContent = "That didn't go through. Please try again in a minute."; $("meForm").scrollIntoView(); } $("meOut").disabled = false; };
 
   /* first visit: the agreement. The wording comes from the backend, so what they read is exactly what gets recorded. */
@@ -439,7 +504,7 @@
     $("details").value = d.details || ""; $("urgent").checked = !!d.urgent; reqPics.set(d.pics || []); spot = d.spot || null; $("formMsg").textContent = "";
     if (pageCat !== cat) { pageCat = cat; $("page").replaceChildren(...[...(CATS[cat].page ? ["You choose", "A new page"] : []), ...pages, "Whole site"].map(p => new Option(p))); if (d.page) $("page").value = d.page; }
   }
-  function keepDraft() { drafts[cat] = { details: $("details").value, urgent: $("urgent").checked, pics: reqPics.list.slice(), spot, page: $("page").value }; store.set(DRAFT, JSON.stringify(Object.fromEntries(Object.entries(drafts).map(([k, d]) => [k, { details: d.details }])))); }
+  function keepDraft() { drafts[cat] = { details: $("details").value, urgent: $("urgent").checked, pics: reqPics.list.slice(), spot, page: $("page").value }; if (!acting) store.set(DRAFT, JSON.stringify(Object.fromEntries(Object.entries(drafts).map(([k, d]) => [k, { details: d.details }])))); }
   function drawPage() {
     const c = CATS[cat], v = c.spot && views[$("page").value];
     $("detailsLabel").textContent = c.ask; $("details").placeholder = c.hint;
@@ -457,7 +522,7 @@
   addEventListener("resize", () => { if (!$("new").hidden) drawPage(); });
 
   /* form */
-  function restoreDrafts() { drafts = {}; try { const d = JSON.parse(store.get(DRAFT)) || {}; for (const k in CATS) if (typeof d[k]?.details === "string") drafts[k] = { details: d[k].details }; } catch {} $("details").value = ""; }
+  function restoreDrafts() { drafts = {}; if (!acting) try { const d = JSON.parse(store.get(DRAFT)) || {}; for (const k in CATS) if (typeof d[k]?.details === "string") drafts[k] = { details: d[k].details }; } catch {} $("details").value = ""; }
   $("details").addEventListener("input", keepDraft);
   // The title is the start of what they wrote: whole sentences until there is enough to recognise it.
   function titleOf(t) {
@@ -541,7 +606,7 @@
     if (DEMO) $("demo").textContent = pinStep ? "Preview: no email is sent. Type any 6 numbers" : "Preview: nothing is sent";
     $("gateBtn").textContent = pinStep ? "Open my portal" : "Email me a code"; $("gateMsg").textContent = msg; $("otp").value = "";
   }
-  function signedOut(msg) { session = ""; desk?.stop(); desk = null; items = []; mails = []; mailDrafts = {}; $("mailList").replaceChildren(); ask = null; current = null; clearTimeout(askTimer); $("ask").hidden = true; store.set(KEY, null); for (const k in shotCache) delete shotCache[k]; nameTop(""); accountFor = ""; agreed = true; agreement = null; $("agreeForm").reset(); gate(false, msg); }
+  function signedOut(msg) { acting = ""; document.body.classList.remove("asThem"); $("acting").hidden = true; session = ""; desk?.stop(); desk = null; items = []; mails = []; mailDrafts = {}; $("mailList").replaceChildren(); ask = null; current = null; clearTimeout(askTimer); $("ask").hidden = true; store.set(KEY, null); for (const k in shotCache) delete shotCache[k]; nameTop(""); accountFor = bizFor = ""; clearTimeout(bizTimer); agreed = true; agreement = null; $("agreeForm").reset(); gate(false, msg); }
   /* the real Google button; Google sends back a signed note saying who they are, and the backend checks it */
   async function googleIn(credential) {
     $("gateMsg").textContent = "";

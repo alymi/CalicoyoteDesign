@@ -15,7 +15,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Calicoyote">
 <link rel="preload" href="fonts/almendra-bold.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="portal.css?v=12">
+<link rel="stylesheet" href="portal.css?v=15">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -24,6 +24,7 @@
   <div class="names"><p id="studio" class="studio"></p>
   <button type="button" id="site" class="site" hidden></button></div>
 </header>
+<div id="acting" class="acting" hidden><span id="actingText"></span><button type="button" id="actingLeave">Leave</button></div>
 <p id="demo" class="demo" hidden>Preview: nothing is sent</p>
 
 <main id="main">
@@ -109,10 +110,31 @@
       <button id="meSave" class="btn lite" disabled>Save</button><p id="meMsg" class="msg soft" role="status"></p>
     </form>
     <h2 class="gap2">My website</h2><div class="panel"><p id="meSite"></p><button type="button" id="meSetup" class="btn lite">Set up my website</button></div>
+    <h2 class="gap2">My business</h2><div class="panel"><p id="meBizText"></p><button type="button" id="meBiz" class="btn lite">My business details</button></div>
     <div id="meAgree" hidden><h2 class="gap2">My agreement</h2><div class="panel"><p id="meSigned"></p><button type="button" id="meRead" class="btn lite">Read it</button></div></div>
     <div id="meServices" hidden><h2 class="gap2">My services</h2><ul id="meList" class="panel list"></ul><p id="svcMsg" class="msg" role="alert"></p>
     <p class="fine">You never need to give me a password. Connecting adds me as a helper, and you can remove me any time.</p></div>
     <button type="button" id="meOut" class="link quiet">Sign out on all my devices</button>
+  </section>
+
+  <section id="biz" hidden>
+    <h1 id="bizTitle" class="page" tabindex="-1">My business</h1>
+    <div id="bizFillBox" class="panel"><p id="bizFillText">I can read your website and fill this in. You check it before anything is saved.</p><button type="button" id="bizFill" class="btn">Fill this in for me</button></div>
+    <form id="bizForm" class="panel" novalidate>
+      <p class="soft">Only what the public may see. Leave anything blank.</p>
+      <label class="label" for="biz-name">Business name <span id="new-name" class="new" hidden>New</span></label><input type="text" id="biz-name" maxlength="100"><div id="say-name" class="says" hidden></div>
+      <label class="label" for="biz-about">What you do <span id="new-about" class="new" hidden>New</span></label><textarea id="biz-about" rows="3" maxlength="600" placeholder="A sentence or two"></textarea><div id="say-about" class="says" hidden></div>
+      <label class="label" for="biz-phone">Phone <span id="new-phone" class="new" hidden>New</span></label><input type="text" id="biz-phone" maxlength="40"><div id="say-phone" class="says" hidden></div>
+      <label class="label" for="biz-email">Public email <span id="new-email" class="new" hidden>New</span></label><input type="text" id="biz-email" maxlength="120"><div id="say-email" class="says" hidden></div>
+      <label class="label" for="biz-address">Address <span id="new-address" class="new" hidden>New</span></label><textarea id="biz-address" rows="2" maxlength="300"></textarea><div id="say-address" class="says" hidden></div>
+      <label class="label" for="biz-hours">Hours <span id="new-hours" class="new" hidden>New</span></label><textarea id="biz-hours" rows="3" maxlength="500" placeholder="Tuesday to Friday, 9 to 5"></textarea><div id="say-hours" class="says" hidden></div>
+      <label class="label" for="biz-services">Services <span id="new-services" class="new" hidden>New</span></label><textarea id="biz-services" rows="4" maxlength="1500" placeholder="One on each line"></textarea><div id="say-services" class="says" hidden></div>
+      <label class="label" for="biz-team">Team <span id="new-team" class="new" hidden>New</span></label><textarea id="biz-team" rows="3" maxlength="1500" placeholder="One person on each line"></textarea><div id="say-team" class="says" hidden></div>
+      <label class="label" for="biz-social">Social links <span id="new-social" class="new" hidden>New</span></label><textarea id="biz-social" rows="2" maxlength="600" placeholder="One on each line"></textarea><div id="say-social" class="says" hidden></div>
+      <p id="bizMsg" class="msg" role="alert"></p>
+      <button id="bizSave" class="btn" disabled>Save</button>
+    </form>
+    <div id="bizDiff" class="panel" hidden><h2>Your website says something else</h2><ul id="bizDiffList" class="list"></ul><button type="button" id="bizSend" class="btn lite">Update my website too</button></div>
   </section>
 
   <section id="new" hidden>
@@ -181,11 +203,12 @@
     <img class="coyote" src="img/working.webp" alt="" width="1000" height="541">
     <h1 id="deskTitle" class="sr" tabindex="-1">Studio</h1>
     <p id="deskMsg" class="msg soft" role="status"></p>
+    <div id="deskLoose" hidden><h2>Loose ends</h2><ul id="deskLooseList" class="panel plainList"></ul></div>
     <div id="deskNew" hidden><h2>Connect a website</h2><ul id="deskNewList" class="panel list"></ul></div>
     <div id="deskAsks" hidden><h2>Sign-ins</h2><ul id="deskAskList" class="panel list"></ul></div>
     <div id="deskMine" hidden><h2>Your turn</h2><ul id="deskMineList" class="panel list"></ul></div>
     <div id="deskWait" hidden><h2>Waiting on a client</h2><ul id="deskWaitList" class="panel list"></ul></div>
-    <div id="deskMail" hidden><h2>Messages</h2><ul id="deskMailList" class="panel list"></ul></div>
+    <div id="deskMail" hidden><h2>Clients</h2><ul id="deskMailList" class="panel list"></ul></div>
     <div id="deskDone" hidden><h2>Finished</h2><ul id="deskDoneList" class="panel list"></ul></div>
     <button id="askOpen" class="btn lite" aria-expanded="false" aria-controls="askForm">Ask for a sign-in</button>
     <form id="askForm" class="panel ask" hidden novalidate>
@@ -198,9 +221,18 @@
     <button id="deskOut" class="link quiet">Sign out</button>
   </section>
 
+  <section id="person" hidden>
+    <h1 id="personTitle" class="page" tabindex="-1"></h1>
+    <div class="panel ask"><p id="personWho"></p><p id="personSigned" class="soft"></p><button type="button" id="personMail" class="btn lite"></button><button type="button" id="personOpen" class="btn lite">Open their portal</button><p id="personMsg" class="msg" role="alert"></p></div>
+    <div class="panel ask"><h2>Website</h2><p id="personSite"></p><ul id="personPages" class="list"></ul><p id="personAlso" class="soft"></p></div>
+    <div id="personJobsBox" class="panel ask"><h2>Requests</h2><ul id="personJobs" class="list"></ul></div>
+    <div id="personServicesBox" class="panel ask"><h2>Services</h2><ul id="personServices" class="list"></ul></div>
+    <div id="personBizBox" class="panel ask"><h2>Business details</h2><dl id="personBiz" class="facts"></dl></div>
+  </section>
+
   <section id="job" hidden>
     <div class="panel mid gap"><h1 id="jobTitle" tabindex="-1"></h1><p id="jobState"></p><div id="jobTrail"></div></div>
-    <div class="panel ask"><h2 id="jobWho"></h2><p id="jobAsk"></p><small id="jobMeta"></small><button type="button" id="jobSpotBtn" class="link" hidden></button><div id="jobSpot" class="viewer" hidden></div><button type="button" id="jobPicsBtn" class="link" hidden>Show the pictures</button><div id="jobPics" class="pics"></div></div>
+    <div class="panel ask"><h2><button type="button" id="jobWho" class="who"></button></h2><p id="jobAsk"></p><small id="jobMeta"></small><button type="button" id="jobSpotBtn" class="link" hidden></button><div id="jobSpot" class="viewer" hidden></div><button type="button" id="jobPicsBtn" class="link" hidden>Show the pictures</button><div id="jobPics" class="pics"></div></div>
     <div id="jobTalkBox" class="panel ask" hidden><h2>So far</h2><ul id="jobTalk" class="talk"></ul></div>
     <div id="jobNeeds" class="panel ask" hidden><h2>Needs a step from them</h2><p id="jobNeedsText"></p><button type="button" id="jobNeedsBtn" class="btn lite">Ask them</button></div>
     <form id="jobForm" class="panel ask" novalidate>
@@ -224,8 +256,8 @@
       <div><h2>Keep this on your phone</h2><p id="installHow"></p><button id="installBtn" class="btn small" hidden>Install app</button></div>
     </div>
 </main>
-<script src="config.js?v=12"></script>
-<script src="desk.js?v=12"></script>
-<script src="portal.js?v=12"></script>
+<script src="config.js?v=15"></script>
+<script src="desk.js?v=15"></script>
+<script src="portal.js?v=15"></script>
 </body>
 </html>

@@ -1,19 +1,22 @@
 /* The studio screen: the developer's side of the portal. It opens only when the backend says the signed-in address is the developer's. */
-window.PortalDesk = ({ $, el, call, show, trail, talk, uploader, state, showPics, livePage, drawMail }) => {
+window.PortalDesk = ({ openAs, $, el, call, show, trail, talk, uploader, state, showPics, livePage, drawMail }) => {
   const SAY = { "Received": "New", "In progress": "In progress", "Needs your answer": "Waiting for an answer", "Ready for your review": "Waiting for a yes", "Approved": "Approved: put it live", "Done": "Finished" };
   const bare = u => u.replace(/^https?:\/\//, "");
   const WAITING = ["Needs your answer", "Ready for your review"];
-  let items = [], clients = [], sites = [], asks = [], mails = [], job = null, drawn = "", held = {}, timer = 0, loaded = false, armed = 0;
+  let items = [], clients = [], loose = [], sites = [], asks = [], mails = [], job = null, drawn = "", held = {}, timer = 0, loaded = false, armed = 0;
   const before = uploader("beforeFile", "beforeThumb", "jobMsg", 1), after = uploader("afterFile", "afterThumb", "jobMsg", 1);
 
   async function load() {
     clearTimeout(timer); timer = setTimeout(() => document.hidden ? 0 : load(), 45000);
     if (!loaded) $("deskMsg").textContent = "Loading\u2026";
-    try { const r = await call({ action: "board" }); if (!r.ok) throw 0; ({ items, clients, asks } = r); sites = r.sites || []; mails = r.messages || []; loaded = true; drawBoard(r.services || []); drawMail(); }
+    try { const r = await call({ action: "board" }); if (!r.ok) throw 0; ({ items, clients, asks } = r); sites = r.sites || []; loose = r.loose || []; mails = r.messages || []; loaded = true; drawBoard(r.services || []); drawMail(); }
     catch { $("deskMsg").textContent = "Couldn't load. Please try again in a minute."; }
   }
+  const calls = n => clients.find(c => c.name === n)?.display || n;
+  const nameOf = c => c.display || c.business?.name || c.name;
   function drawBoard(services) {
-    const row = i => { const li = el("li", WAITING.includes(i.status) || i.status === "Done" ? "" : "ready"), b = el("button"), d = el("div"), s = el("small", "", i.client + " \u00b7 " + (SAY[i.status] || i.status));
+    $("deskLoose").hidden = !loose.length; $("deskLooseList").replaceChildren(...loose.map(x => el("li", "", x)));
+    const row = i => { const li = el("li", WAITING.includes(i.status) || i.status === "Done" ? "" : "ready"), b = el("button"), d = el("div"), s = el("small", "", calls(i.client) + " \u00b7 " + (SAY[i.status] || i.status));
       if (/^urgent/i.test(i.when) && i.status !== "Done") s.prepend(el("b", "urgent", "Urgent \u00b7 "));
       d.append(el("b", "", i.title), s); b.append(d, trail(state(i).k)); b.onclick = () => show("job", true, i.id); li.append(b); return li; };
     const fill = (id, list) => { $(id + "List").replaceChildren(...list.map(row)); $(id).hidden = !list.length; }, urgent = i => /^urgent/i.test(i.when);
@@ -22,7 +25,7 @@ window.PortalDesk = ({ $, el, call, show, trail, talk, uploader, state, showPics
     const newest = c => mails.filter(m => m.client === c.name).at(-1), fresh = c => mails.some(m => m.client === c.name && !m.us && !m.seen), folk = clients.slice().sort((a, b) => fresh(b) - fresh(a) || (newest(b)?.id || "").localeCompare(newest(a)?.id || ""));
     $("deskMail").hidden = !folk.length;
     $("deskMailList").replaceChildren(...folk.map(c => { const li = el("li", fresh(c) ? "ready" : ""), b = el("button"), d = el("div"), m = newest(c);
-      d.append(el("b", "", (c.site && c.display ? c.display : c.name) + (c.site ? " (" + bare(c.site) + ")" : "")), el("small", "", c.site && !c.signed && !fresh(c) ? "Hasn't signed the agreement yet" : !m ? "Write to them" : (m.us ? "You: " : fresh(c) ? "New: " : "") + (m.text.length > 70 ? m.text.slice(0, 68) + "\u2026" : m.text))); b.append(d); b.onclick = () => show("mail", true, c.name); li.append(b); return li; }));
+      d.append(el("b", "", (c.site && c.display ? c.display : c.name) + (c.site ? " (" + bare(c.site) + ")" : "")), el("small", "", c.site && !c.signed && !fresh(c) ? "Hasn't signed the agreement yet" : !m ? "Write to them" : (m.us ? "You: " : fresh(c) ? "New: " : "") + (m.text.length > 70 ? m.text.slice(0, 68) + "\u2026" : m.text))); b.append(d); b.onclick = () => show("person", true, c.name); li.append(b); return li; }));
     const fresher = clients.filter(c => !c.site && c.email);
     if (!$("deskNew").contains(document.activeElement) || !fresher.length) { // don't redraw under their finger
       $("deskNew").hidden = !fresher.length;
@@ -47,11 +50,27 @@ window.PortalDesk = ({ $, el, call, show, trail, talk, uploader, state, showPics
     $("services").replaceChildren(...services.map(x => new Option(x)));
   }
 
+  /* one client: everything that belongs to them, each a tap away */
+  function person(name) {
+    const c = clients.find(x => x.name === name); if (!c) return false;
+    const link = (t, u) => { const a = el("a", "", t); a.href = u; a.target = "_blank"; a.rel = "noopener noreferrer"; return a; }, unread = mails.filter(m => m.client === name && !m.us && !m.seen).length, mine = items.filter(i => i.client === name), biz = Object.entries(c.business || {});
+    $("personTitle").textContent = nameOf(c); $("personWho").textContent = [...(c.emails || []), c.phone].filter(Boolean).join(" \u00b7 ");
+    $("personSigned").textContent = c.signed ? `Signed the agreement on ${c.signed}` : "Hasn't signed the agreement yet";
+    $("personMail").textContent = unread ? `Messages: ${unread} new` : "Messages"; $("personMail").onclick = () => show("mail", true, name);
+    $("personMsg").textContent = ""; $("personOpen").hidden = !c.email; $("personOpen").disabled = false; $("personOpen").onclick = async () => { $("personOpen").disabled = true; if (!await openAs(name)) { $("personMsg").textContent = "Couldn't open it. Please try again in a minute."; $("personOpen").disabled = false; } };
+    $("personSite").textContent = c.site ? bare(c.site) + (c.health ? " (HIPAA rules)" : "") : "Not connected yet";
+    $("personPages").replaceChildren(...Object.entries(c.views).map(([p, v]) => { const li = el("li"); li.style.padding = "10px 0"; li.append(link(p, v.url)); return li; }));
+    const also = clients.filter(x => c.site && x.site === c.site && x !== c).map(nameOf); $("personAlso").textContent = also.length ? "Also on this website: " + also.join(", ") : "";
+    $("personJobsBox").hidden = !mine.length; $("personJobs").replaceChildren(...mine.map(i => { const li = el("li"), b = el("button"), d = el("div"); d.append(el("b", "", i.title), el("small", "", i.id + " \u00b7 " + (SAY[i.status] || i.status))); b.append(d); b.onclick = () => show("job", true, i.id); li.append(b); return li; }));
+    $("personServicesBox").hidden = !c.services?.length; $("personServices").replaceChildren(...(c.services || []).map(x => { const li = el("li"); li.style.padding = "10px 0"; li.append(el("b", "", x.name), el("small", "", x.what + " \u00b7 " + { connected: "Connected", waiting: "In progress", own: "They sign in themselves", connect: "Not connected" }[x.state])); return li; }));
+    $("personBizBox").hidden = !biz.length; $("personBiz").replaceChildren(...biz.flatMap(([k, v]) => [el("dt", "", { name: "Name", about: "What they do", phone: "Phone", email: "Public email", address: "Address", hours: "Hours", services: "Services", team: "Team", social: "Social links" }[k] || k), el("dd", "", v)]));
+    return true;
+  }
   function draw(id) {
     const same = job?.id === id; job = items.find(i => i.id === id); if (!job) return false;
     const st = job.status;
     $("jobTitle").textContent = job.title; $("jobState").textContent = SAY[st] || st; $("jobTrail").replaceChildren(trail(state(job).k, true));
-    $("jobWho").textContent = job.client + " asked" + (clients.find(c => c.name === job.client)?.health ? " (HIPAA website)" : ""); $("jobAsk").textContent = job.details; $("jobMeta").textContent = [job.id, job.date, job.type, job.page.split(":")[0], job.when].filter(Boolean).join(" \u00b7 ");
+    const by = clients.find(c => c.name === job.client); $("jobWho").textContent = (by ? nameOf(by) : job.client) + " asked" + (by?.health ? " (HIPAA website)" : ""); $("jobWho").disabled = !by; $("jobWho").onclick = () => show("person", true, job.client); $("jobAsk").textContent = job.details; $("jobMeta").textContent = [job.id, job.date, job.type, job.page.split(":")[0], job.when].filter(Boolean).join(" \u00b7 ");
     $("jobPics").replaceChildren(); $("jobPicsBtn").hidden = !(job.pics > 0 || /\(\d+ pictures?\)/.test(job.notes)); $("jobPicsBtn").onclick = showPics($("jobPics"), job.id, "sent", $("jobPicsBtn"));
     const said = talk(job.notes, true); $("jobTalk").replaceChildren(...said); $("jobTalkBox").hidden = !said.length;
     $("jobNeeds").hidden = !job.needs || st === "Done"; $("jobNeedsText").textContent = job.needs ? `${job.needs.service}: ${job.needs.why}` : ""; $("jobNeedsBtn").disabled = false;
@@ -121,5 +140,5 @@ window.PortalDesk = ({ $, el, call, show, trail, talk, uploader, state, showPics
     catch { m.textContent = "That didn't go through. Please try again in a minute."; }
     $("askSend").disabled = false;
   });
-  return { load, draw, messages: who => mails.filter(m => m.client === who), stop: () => { clearTimeout(timer); items = []; mails = []; job = null; loaded = false; } };
+  return { load, draw, person, messages: who => mails.filter(m => m.client === who), stop: () => { clearTimeout(timer); items = []; mails = []; job = null; loaded = false; } };
 };
