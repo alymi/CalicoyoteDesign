@@ -12,7 +12,7 @@
 
   // Demo backend: only ever on the developer's own computer, so a real client can never get a pretend "sent".
   const DEMO = ["127.0.0.1", "localhost"].includes(location.hostname);
-  const demo = { name: "Demo", site: "Your Website", pages: ["Home", "About", "Contact"], views: {}, items: [
+  const demo = { mail: [{ id: "M-0001", date: "2026-12-22 10:15", us: true, text: "Welcome! Your site is hooked up here now.", seen: false }], name: "Demo", site: "Your Website", pages: ["Home", "About", "Contact"], views: {}, items: [
     { id: "R-0003", date: "2026-12-23", title: "New photo on the About page", status: "Ready for your review", details: "Please swap the old photo for the new one.", page: "About", reply: "The new photo is in place.", review: { before: "Our team is here to help.", after: "Our friendly team is always here to help you." } },
     { id: "R-0002", date: "2026-12-22", title: "Bigger header picture", status: "In progress", details: "Make this picture taller, so the whole photo shows.", page: "Home", reply: "" },
     { id: "R-0004", date: "2026-12-21", title: "New headshot", status: "Needs your answer", details: "Please swap my photo.", page: "About", reply: "Should I change it on both pages, or only this one?" },
@@ -29,7 +29,9 @@
     if (b.action === "google") return { ok: true, session: "demo" };
     if (b.action === "verify") return b.pin === "000000" ? { ok: false, error: "pin" } : { ok: true, session: "demo" }; // any other code opens the preview
     if (b.action === "hello") return { ok: true, name: demo.name, site: demo.site, pages: demo.pages, views: demo.views };
-    if (b.action === "list") return { ok: true, items: demo.items, asks: demo.asks.map(x => ({ ...x })) }; // copies, like a real reply
+    if (b.action === "list") return { ok: true, items: demo.items, asks: demo.asks.map(x => ({ ...x })), messages: demo.mail.map(x => ({ ...x })) };
+    if (b.action === "seen") { demo.mail.forEach(m => { m.seen = true; }); return { ok: true }; }
+    if (b.action === "message") { demo.mail.push({ id: "M-000" + (demo.mail.length + 1), date: new Date().toISOString().slice(0, 16).replace("T", " "), us: false, text: b.text, seen: false }); return { ok: true }; } // copies, like a real reply
     if (b.action === "note") {
       const i = demo.items.find(x => x.id === b.id);
       i.status = b.kind === "approve" ? "Approved" : b.kind === "change" || i.status === "Needs your answer" ? "In progress" : i.status;
@@ -59,7 +61,7 @@
   const el = (t, c, x) => { const n = document.createElement(t); if (c) n.className = c; if (x) n.textContent = x; return n; };
 
   /* screens: the phone's own Back button works too */
-  const SCREENS = { home: "homeTitle", new: "newTitle", sent: "sentTitle", one: "oneTitle", desk: "deskTitle", job: "jobTitle" }, main = () => desk ? "desk" : "home";
+  const SCREENS = { home: "homeTitle", new: "newTitle", sent: "sentTitle", one: "oneTitle", mail: "mailTitle", desk: "deskTitle", job: "jobTitle" }, main = () => desk ? "desk" : "home";
   function show(name, push = true, id = null) {
     $("install").classList.toggle("away", name !== main());
     if (push) history.pushState({ name, id }, "");
@@ -67,11 +69,47 @@
     for (const s in SCREENS) $(s).hidden = s !== name;
     $("back").hidden = name === main(); document.body.classList.toggle("wide", name === "new");
     if (name === "one") { current = items.find(i => i.id === id); if (!current) return show("home", false); drawOne(); }
+    if (name === "mail") openMail(desk ? id : "");
     if (name === "job" && !desk.draw(id)) return show("desk", false);
     if (name === "new") { if (CATS[id]) useCat(id); drawPage(); }
     if (name === "home") openCats(false);
     scrollTo(0, 0); $(SCREENS[name]).focus({ preventScroll: true });
   }
+  /* messages: one conversation; the client sees theirs, the studio opens one per client */
+  let mails = [], mailWho = "", mailToken = "", mailDrafts = {};
+  const mailOf = () => desk ? desk.messages(mailWho) : mails;
+  function openMail(who) {
+    mailWho = who || ""; mailToken = ""; $("mailText").value = mailDrafts[mailWho] || ""; $("mailMsg").textContent = "";
+    $("mailTitle").textContent = desk ? mailWho : "Messages"; $("mailList").dataset.print = ""; drawMail();
+  }
+  function drawMail() {
+    if ($("mail").hidden) return;
+    const list = mailOf(), box = $("mailList"), print = mailWho + list.map(m => m.id).join(); if (box.dataset.print === print) return;
+    box.dataset.print = print; $("mailNone").hidden = !!list.length;
+    box.replaceChildren(...list.map(m => { const mine = m.us === !!desk, li = el("li", mine ? "mine" : ""); li.append(el("small", "", (mine ? "You" : desk ? "Client" : cfg.studio) + " \u00b7 " + m.date), el("p", "", m.text)); return li; }));
+    box.lastElementChild?.scrollIntoView({ block: "center" });
+    const fresh = list.filter(m => m.us !== !!desk && !m.seen);
+    if (fresh.length) call({ action: "seen", client: mailWho, id: fresh.at(-1).id }).then(r => { if (r.ok) { fresh.forEach(m => { m.seen = true; }); drawMailBtn(); } }).catch(() => {});
+  }
+  const drawMailBtn = () => { const n = mails.filter(m => m.us && !m.seen).length; $("mailBtn").textContent = n ? `Messages: ${n} new` : "Messages"; $("mailBtn").classList.toggle("lite", !n); };
+  $("mailBtn").onclick = () => show("mail");
+  $("mailText").addEventListener("input", () => { mailDrafts[mailWho] = $("mailText").value; mailToken = ""; });
+  $("mailForm").addEventListener("submit", async e => {
+    e.preventDefault(); const who = mailWho, text = $("mailText").value.trim(), m = $("mailMsg"), b = $("mailSend"); m.className = "msg"; m.textContent = "";
+    if (!text) { m.textContent = "Please write a few words first."; return $("mailText").focus(); }
+    const bad = unsafe(text); if (bad) { m.textContent = bad; return $("mailText").focus(); }
+    b.disabled = true; mailToken = mailToken || newToken();
+    try {
+      const r = await call({ action: "message", client: who, text, token: mailToken });
+      if (r.error === "busy") m.textContent = "That's a lot of messages! Please try again later today.";
+      else if (!r.ok) throw 0;
+      else {
+        mailToken = ""; mailDrafts[who] = ""; if (mailWho === who) $("mailText").value = ""; await (desk ? desk.load() : loadList()); drawMail();
+        m.className = "msg soft"; m.textContent = !desk ? "Sent." : r.mailed ? "Sent. I emailed them too." : "Sent to their portal, but no email went out.";
+      }
+    } catch { m.textContent = "That didn't go through. Nothing you typed was lost. Please try again in a minute."; }
+    b.disabled = false;
+  });
   addEventListener("popstate", e => { if (session) show(e.state?.name || main(), false, e.state?.id); });
   const goHome = () => { history.replaceState({ name: main() }, ""); show(main(), false); desk ? desk.load() : loadList(); };
   $("back").onclick = $("homeBtn").onclick = goHome;
@@ -87,7 +125,7 @@
     store.set(KEY, key);
     if (r.site) { $("site").textContent = r.site; document.title = cfg.studio + ": " + r.site; }
     history.replaceState({ name: r.dev ? "desk" : "home" }, "");
-    if (r.dev) { desk = deskKit = deskKit || window.PortalDesk({ $, el, call, show, trail, talk, uploader, state, showPics, livePage }); show("desk", false); desk.load(); return true; }
+    if (r.dev) { desk = deskKit = deskKit || window.PortalDesk({ $, el, call, show, trail, talk, uploader, state, showPics, livePage, drawMail }); show("desk", false); desk.load(); return true; }
     desk = null; views = r.views || {}; pages = r.pages; pageCat = "";
     restoreDrafts(); show("home", false); loadList();
     return true;
@@ -111,7 +149,7 @@
     if (!items.length) $("listMsg").textContent = "Loading\u2026";
     try {
       const r = await call({ action: "list" }); if (!r.ok) throw 0;
-      items = r.items; drawAsk(r.asks || []); if (!$("one").hidden && current) { const now = items.find(i => i.id === current.id); if (now && now.status + now.notes !== current.status + current.notes && $("noteForm").hidden) { current = now; drawOne(); } } $("listMsg").textContent = "";
+      items = r.items; mails = r.messages || []; drawMailBtn(); drawMail(); drawAsk(r.asks || []); if (!$("one").hidden && current) { const now = items.find(i => i.id === current.id); if (now && now.status + now.notes !== current.status + current.notes && $("noteForm").hidden) { current = now; drawOne(); } } $("listMsg").textContent = "";
     } catch { $("listMsg").textContent = "Couldn't load your requests. Please try again in a minute."; return; }
     const row = i => { const li = el("li", state(i).turn ? "ready" : ""), b = el("button"), d = el("div");
       d.append(el("b", "", i.title), el("small", "", state(i).say)); b.append(d, trail(state(i).k)); b.onclick = () => show("one", true, i.id); li.append(b); return li; };
@@ -203,7 +241,7 @@
     $("askYes").disabled = $("askNo").disabled = false;
   }
   $("askYes").onclick = () => answerAsk(true); $("askNo").onclick = () => answerAsk(false);
-  document.addEventListener("visibilitychange", () => { if (document.hidden || !session) return; if (desk) desk.load(); else if (!$("home").hidden || !$("one").hidden) loadList(); });
+  document.addEventListener("visibilitychange", () => { if (document.hidden || !session) return; if (desk) desk.load(); else if (!$("home").hidden || !$("one").hidden || !$("mail").hidden) loadList(); });
 
   /* one request */
   const showPics = (box, id, kind, btn) => async () => {
@@ -271,7 +309,7 @@
   function drawPage() {
     const c = CATS[cat], v = c.spot && views[$("page").value];
     $("detailsLabel").textContent = c.ask; $("details").placeholder = c.hint;
-    $("newTitle").textContent = c.spot && !v ? "Which page?" : c.head; $("page").hidden = !c.spot && !c.page;
+    $("newTitle").textContent = (c.spot || c.page) && !pages.length ? "Tell me about it" : c.spot && !v ? "Which page?" : c.head; $("page").hidden = !pages.length || (!c.spot && !c.page); // no pages until we know their site
     $("reqForm").classList.toggle("plain", !v); $("viewer").hidden = !v;
     if (!v) return;
     const s = $("viewer").clientWidth / PAGE_W, f = $("frame");
@@ -348,7 +386,7 @@
     const bad = unsafe(details); if (bad) { $("formMsg").textContent = bad; return $("details").focus(); }
     const b = $("send"), pics = reqPics.list; b.disabled = true; b.textContent = "Sending\u2026"; $("formMsg").textContent = "";
     requestToken = requestToken || newToken(); // same token on a retry: filed once, and corrected if they changed the words
-    const pg = $("page").value, c = CATS[cat], where = !c.spot && !c.page ? "Not about a page" : c.spot && spot && views[pg] ? `${pg}: ${Math.round(spot.x / PAGE_W * 100)}% across, ${spot.y}px down (phone view)` : pg;
+    const pg = $("page").value, c = CATS[cat], where = !c.spot && !c.page ? "Not about a page" : !pages.length ? "No page list yet" : c.spot && spot && views[pg] ? `${pg}: ${Math.round(spot.x / PAGE_W * 100)}% across, ${spot.y}px down (phone view)` : pg;
     try {
       const r = await call({ action: "submit", token: requestToken, title: titleOf(details), details, type: c.type,
         page: where, when: $("urgent").checked ? "Urgent" : "Whenever you can", images: pics.map(x => x.full), previews: pics.map(x => x.small) });
@@ -360,18 +398,16 @@
     b.disabled = false; b.textContent = "Send it";
   });
 
-  const INVITE = "portal-invite"; // from a personal invite link; kept until they have signed in once
   /* signing in: an email address, then a code sent to it */
   function gate(pinStep, msg = "") {
     for (const n in SCREENS) $(n).hidden = true;
-    $("gate").hidden = false; $("back").hidden = true; $("install").classList.toggle("away", !!store.get(INVITE)); document.body.classList.remove("wide"); // join first, install after
-    $("emailLabel").textContent = store.get(INVITE) ? "Which email would you like to sign in with?" : "Your email"; $("pinHelp").hidden = !pinStep;
+    $("gate").hidden = false; $("back").hidden = true; $("install").classList.remove("away"); document.body.classList.remove("wide"); $("pinHelp").hidden = !pinStep;
     $("askEmail").hidden = pinStep; $("askPin").hidden = $("gateBack").hidden = !pinStep;
     drawGoogle(); if ($("google").childElementCount) $("google").hidden = $("or").hidden = pinStep;
     if (DEMO) $("demo").textContent = pinStep ? "Preview: no email is sent. Type any 6 numbers" : "Preview: nothing is sent";
     $("gateBtn").textContent = pinStep ? "Open my portal" : "Email me a code"; $("gateMsg").textContent = msg; $("otp").value = "";
   }
-  function signedOut(msg) { session = ""; desk?.stop(); desk = null; items = []; ask = null; current = null; clearTimeout(askTimer); $("ask").hidden = true; store.set(KEY, null); for (const k in shotCache) delete shotCache[k]; $("site").textContent = ""; gate(false, msg); }
+  function signedOut(msg) { session = ""; desk?.stop(); desk = null; items = []; mails = []; mailDrafts = {}; $("mailList").replaceChildren(); ask = null; current = null; clearTimeout(askTimer); $("ask").hidden = true; store.set(KEY, null); for (const k in shotCache) delete shotCache[k]; $("site").textContent = ""; gate(false, msg); }
   /* the real Google button; Google sends back a signed note saying who they are, and the backend checks it */
   async function googleIn(credential) {
     $("gateMsg").textContent = "";
@@ -379,7 +415,6 @@
       const r = await call({ action: "google", credential });
       if (r.ok) { waiting(null); if (!await open(r.session)) throw 0; }
       else if (r.error === "usecode") $("gateMsg").textContent = "Please use the email code for that address.";
-      else if (r.error === "unknown") $("gateMsg").textContent = "That Google account isn't set up here yet. Try another one.";
       else throw 0;
     } catch { $("gateMsg").textContent = "Couldn't sign in. Please try again, or use the email code."; }
   }
@@ -402,12 +437,12 @@
     if (pinStep && pin.length !== 6) { $("gateMsg").textContent = "The code has 6 numbers."; return $("otp").focus(); }
     b.disabled = true;
     try {
-      if (!pinStep) { email = $("email").value.trim(); const r = await call({ action: "start", email, invite: store.get(INVITE) || "" }); if (!r.ok) throw 0; waiting(email); gate(true); $("otp").focus(); }
+      if (!pinStep) { email = $("email").value.trim(); const r = await call({ action: "start", email }); if (r.error === "busy") { $("gateMsg").textContent = "That's a lot of codes. Please use the newest one we sent, or try again later today."; b.disabled = false; return; } if (!r.ok) throw 0; waiting(email); gate(true); $("otp").focus(); }
       else {
         const r = await call({ action: "verify", email, pin });
         if (!r.ok && r.error !== "pin") throw 0;
         if (!r.ok) { $("gateMsg").textContent = "That code didn't work. Please check it, or get a new one."; $("otp").select(); }
-        else { waiting(null); store.set(INVITE, null); if (!await open(r.session)) throw 0; }
+        else { waiting(null); if (!await open(r.session)) throw 0; }
       }
     } catch { $("gateMsg").textContent = "Couldn't connect. Please try again in a minute."; }
     b.disabled = false;
@@ -425,8 +460,7 @@
 
   function start() {
     $("studio").textContent = cfg.studio; document.title = cfg.studio; $("demo").hidden = !DEMO;
-    const invite = location.hash.slice(1); if (/^[0-9a-f]{40}$/.test(invite)) { store.set(INVITE, invite); waiting(null); }
-    if (location.hash) history.replaceState(null, "", location.pathname + location.search); // keep the invite out of the address bar
+    if (location.hash) history.replaceState(null, "", location.pathname + location.search); // drop the key from an old-style link
     store.set("portal-code", null);
     const key = store.get(KEY);
     if (!key) { email = waiting(); $("email").value = email; return gate(!!email); }

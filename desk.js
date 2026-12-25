@@ -1,14 +1,14 @@
 /* The studio screen: the developer's side of the portal. It opens only when the backend says the signed-in address is the developer's. */
-window.PortalDesk = ({ $, el, call, show, trail, talk, uploader, state, showPics, livePage }) => {
+window.PortalDesk = ({ $, el, call, show, trail, talk, uploader, state, showPics, livePage, drawMail }) => {
   const SAY = { "Received": "New", "In progress": "In progress", "Needs your answer": "Waiting for an answer", "Ready for your review": "Waiting for a yes", "Approved": "Approved: put it live", "Done": "Finished" };
   const WAITING = ["Needs your answer", "Ready for your review"];
-  let items = [], clients = [], asks = [], job = null, timer = 0, loaded = false, armed = 0;
+  let items = [], clients = [], asks = [], mails = [], job = null, timer = 0, loaded = false, armed = 0;
   const before = uploader("beforeFile", "beforeThumb", "jobMsg", 1), after = uploader("afterFile", "afterThumb", "jobMsg", 1);
 
   async function load() {
     clearTimeout(timer); timer = setTimeout(() => document.hidden ? 0 : load(), 45000);
     if (!loaded) $("deskMsg").textContent = "Loading\u2026";
-    try { const r = await call({ action: "board" }); if (!r.ok) throw 0; ({ items, clients, asks } = r); loaded = true; drawBoard(r.services || []); }
+    try { const r = await call({ action: "board" }); if (!r.ok) throw 0; ({ items, clients, asks } = r); mails = r.messages || []; loaded = true; drawBoard(r.services || []); drawMail(); }
     catch { $("deskMsg").textContent = "Couldn't load. Please try again in a minute."; }
   }
   function drawBoard(services) {
@@ -18,6 +18,10 @@ window.PortalDesk = ({ $, el, call, show, trail, talk, uploader, state, showPics
     const fill = (id, list) => { $(id + "List").replaceChildren(...list.map(row)); $(id).hidden = !list.length; }, urgent = i => /^urgent/i.test(i.when);
     const mine = items.filter(i => i.status !== "Done" && !WAITING.includes(i.status)).reverse().sort((a, b) => urgent(b) - urgent(a));
     fill("deskMine", mine); fill("deskWait", items.filter(i => WAITING.includes(i.status))); fill("deskDone", items.filter(i => i.status === "Done").slice(0, 30));
+    const newest = c => mails.filter(m => m.client === c.name).at(-1), fresh = c => mails.some(m => m.client === c.name && !m.us && !m.seen), folk = clients.slice().sort((a, b) => fresh(b) - fresh(a) || (newest(b)?.id || "").localeCompare(newest(a)?.id || ""));
+    $("deskMail").hidden = !folk.length;
+    $("deskMailList").replaceChildren(...folk.map(c => { const li = el("li", fresh(c) ? "ready" : ""), b = el("button"), d = el("div"), m = newest(c);
+      d.append(el("b", "", c.name + (c.site ? " (" + c.site + ")" : "")), el("small", "", !m ? "Write to them" : (m.us ? "You: " : fresh(c) ? "New: " : "") + (m.text.length > 70 ? m.text.slice(0, 68) + "\u2026" : m.text))); b.append(d); b.onclick = () => show("mail", true, c.name); li.append(b); return li; }));
     const open = asks.filter(a => ["Asked", "Ready"].includes(a.status));
     $("deskAsks").hidden = !open.length;
     $("deskAskList").replaceChildren(...open.map(a => { const li = el("li", a.status === "Ready" ? "ready" : ""), r = el("div", "row"), d = el("div"), b = el("button", "side", "All set"); b.type = "button";
@@ -94,5 +98,5 @@ window.PortalDesk = ({ $, el, call, show, trail, talk, uploader, state, showPics
     catch { m.textContent = "That didn't go through. Please try again in a minute."; }
     $("askSend").disabled = false;
   });
-  return { load, draw, stop: () => { clearTimeout(timer); items = []; job = null; loaded = false; } };
+  return { load, draw, messages: who => mails.filter(m => m.client === who), stop: () => { clearTimeout(timer); items = []; mails = []; job = null; loaded = false; } };
 };

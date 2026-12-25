@@ -15,7 +15,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Calicoyote">
 <link rel="preload" href="fonts/lilita-one.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="portal.css?v=6">
+<link rel="stylesheet" href="portal.css?v=8">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -32,11 +32,11 @@
     <form id="gateForm" class="panel mid" novalidate>
       <h1>Welcome</h1>
       <div id="google" class="google" hidden></div><p id="or" class="or" hidden>or</p>
-      <div id="askEmail"><label for="email" id="emailLabel">Your email</label>
+      <div id="askEmail"><label for="email">Your email</label>
       <input id="email" type="email" autocomplete="email" autocapitalize="off" spellcheck="false"></div>
       <div id="askPin" hidden><label for="otp">Type the 6-digit code from your email</label>
       <input id="otp" class="pinbox" inputmode="numeric" autocomplete="one-time-code" maxlength="7"></div>
-      <small id="pinHelp" hidden>Nothing after a minute? Check your spam folder, and that you typed the email you use here.</small>
+      <small id="pinHelp" hidden>Nothing after a minute? Check your spam folder, and that the address is right.</small>
       <p id="gateMsg" class="msg" role="alert"></p>
       <button id="gateBtn" class="btn">Email me a code</button>
       <button type="button" id="gateBack" class="link" hidden>Use a different email or get a new code</button>
@@ -53,6 +53,7 @@
       <button data-cat="fix"><i class="ic fix"></i><b>Something's broken</b></button>
       <button data-cat="help"><i class="ic help"></i><b>Question or IT help</b></button>
     </div>
+    <button id="mailBtn" class="btn lite">Messages</button>
     <p id="homeSub" class="rest" hidden>All done. Nothing needs you right now.</p>
     <div id="ask" class="panel mid gap" role="status" hidden>
       <h2 id="askTitle"></h2><p id="askText"></p>
@@ -120,6 +121,15 @@
     <div class="panel ask"><h2>What you asked for</h2><p id="oneAsk"></p><small id="oneMeta"></small><button type="button" id="onePicsBtn" class="link" hidden>Show the pictures</button><div id="onePics" class="pics"></div></div>
   </section>
 
+  <section id="mail" hidden>
+    <h1 id="mailTitle" tabindex="-1">Messages</h1>
+    <div class="panel ask"><p id="mailNone" class="soft">No messages yet.</p><ul id="mailList" class="talk" aria-live="polite"></ul></div>
+    <form id="mailForm" class="panel ask" novalidate>
+      <label for="mailText" class="sr">Write a message</label><textarea id="mailText" rows="3" maxlength="3000" placeholder="Write a message"></textarea>
+      <p id="mailMsg" class="msg" role="alert"></p><button id="mailSend" class="btn">Send</button>
+    </form>
+  </section>
+
   <section id="desk" hidden>
     <img class="coyote" src="img/working.webp" alt="" width="1000" height="541">
     <h1 id="deskTitle" class="sr" tabindex="-1">Studio</h1>
@@ -127,6 +137,7 @@
     <div id="deskAsks" hidden><h2>Sign-ins</h2><ul id="deskAskList" class="panel list"></ul></div>
     <div id="deskMine" hidden><h2>Your turn</h2><ul id="deskMineList" class="panel list"></ul></div>
     <div id="deskWait" hidden><h2>Waiting on a client</h2><ul id="deskWaitList" class="panel list"></ul></div>
+    <div id="deskMail" hidden><h2>Messages</h2><ul id="deskMailList" class="panel list"></ul></div>
     <div id="deskDone" hidden><h2>Finished</h2><ul id="deskDoneList" class="panel list"></ul></div>
     <button id="askOpen" class="btn lite" aria-expanded="false" aria-controls="askForm">Ask for a sign-in</button>
     <form id="askForm" class="panel ask" hidden novalidate>
@@ -162,8 +173,8 @@
       <div><h2>Keep this on your phone</h2><p id="installHow"></p><button id="installBtn" class="btn small" hidden>Install app</button></div>
     </div>
 </main>
-<script src="config.js?v=6"></script>
-<script src="desk.js?v=6"></script>
-<script src="portal.js?v=6"></script>
+<script src="config.js?v=8"></script>
+<script src="desk.js?v=8"></script>
+<script src="portal.js?v=8"></script>
 </body>
 </html>
