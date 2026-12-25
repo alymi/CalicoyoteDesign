@@ -15,7 +15,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Calicoyote">
 <link rel="preload" href="fonts/lilita-one.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="portal.css?v=5">
+<link rel="stylesheet" href="portal.css?v=6">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -32,10 +32,11 @@
     <form id="gateForm" class="panel mid" novalidate>
       <h1>Welcome</h1>
       <div id="google" class="google" hidden></div><p id="or" class="or" hidden>or</p>
-      <div id="askEmail"><label for="email">Your email</label>
+      <div id="askEmail"><label for="email" id="emailLabel">Your email</label>
       <input id="email" type="email" autocomplete="email" autocapitalize="off" spellcheck="false"></div>
       <div id="askPin" hidden><label for="otp">Type the 6-digit code from your email</label>
       <input id="otp" class="pinbox" inputmode="numeric" autocomplete="one-time-code" maxlength="7"></div>
+      <small id="pinHelp" hidden>Nothing after a minute? Check your spam folder, and that you typed the email you use here.</small>
       <p id="gateMsg" class="msg" role="alert"></p>
       <button id="gateBtn" class="btn">Email me a code</button>
       <button type="button" id="gateBack" class="link" hidden>Use a different email or get a new code</button>
@@ -161,8 +162,8 @@
       <div><h2>Keep this on your phone</h2><p id="installHow"></p><button id="installBtn" class="btn small" hidden>Install app</button></div>
     </div>
 </main>
-<script src="config.js?v=5"></script>
-<script src="desk.js?v=5"></script>
-<script src="portal.js?v=5"></script>
+<script src="config.js?v=6"></script>
+<script src="desk.js?v=6"></script>
+<script src="portal.js?v=6"></script>
 </body>
 </html>

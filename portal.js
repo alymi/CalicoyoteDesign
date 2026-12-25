@@ -360,10 +360,12 @@
     b.disabled = false; b.textContent = "Send it";
   });
 
+  const INVITE = "portal-invite"; // from a personal invite link; kept until they have signed in once
   /* signing in: an email address, then a code sent to it */
   function gate(pinStep, msg = "") {
     for (const n in SCREENS) $(n).hidden = true;
-    $("gate").hidden = false; $("back").hidden = true; $("install").classList.remove("away"); document.body.classList.remove("wide");
+    $("gate").hidden = false; $("back").hidden = true; $("install").classList.toggle("away", !!store.get(INVITE)); document.body.classList.remove("wide"); // join first, install after
+    $("emailLabel").textContent = store.get(INVITE) ? "Which email would you like to sign in with?" : "Your email"; $("pinHelp").hidden = !pinStep;
     $("askEmail").hidden = pinStep; $("askPin").hidden = $("gateBack").hidden = !pinStep;
     drawGoogle(); if ($("google").childElementCount) $("google").hidden = $("or").hidden = pinStep;
     if (DEMO) $("demo").textContent = pinStep ? "Preview: no email is sent. Type any 6 numbers" : "Preview: nothing is sent";
@@ -400,12 +402,12 @@
     if (pinStep && pin.length !== 6) { $("gateMsg").textContent = "The code has 6 numbers."; return $("otp").focus(); }
     b.disabled = true;
     try {
-      if (!pinStep) { email = $("email").value.trim(); const r = await call({ action: "start", email }); if (!r.ok) throw 0; waiting(email); gate(true); $("otp").focus(); }
+      if (!pinStep) { email = $("email").value.trim(); const r = await call({ action: "start", email, invite: store.get(INVITE) || "" }); if (!r.ok) throw 0; waiting(email); gate(true); $("otp").focus(); }
       else {
         const r = await call({ action: "verify", email, pin });
         if (!r.ok && r.error !== "pin") throw 0;
         if (!r.ok) { $("gateMsg").textContent = "That code didn't work. Please check it, or get a new one."; $("otp").select(); }
-        else { waiting(null); if (!await open(r.session)) throw 0; }
+        else { waiting(null); store.set(INVITE, null); if (!await open(r.session)) throw 0; }
       }
     } catch { $("gateMsg").textContent = "Couldn't connect. Please try again in a minute."; }
     b.disabled = false;
@@ -423,7 +425,8 @@
 
   function start() {
     $("studio").textContent = cfg.studio; document.title = cfg.studio; $("demo").hidden = !DEMO;
-    if (location.hash) history.replaceState(null, "", location.pathname + location.search); // drop the key from an old-style link
+    const invite = location.hash.slice(1); if (/^[0-9a-f]{40}$/.test(invite)) { store.set(INVITE, invite); waiting(null); }
+    if (location.hash) history.replaceState(null, "", location.pathname + location.search); // keep the invite out of the address bar
     store.set("portal-code", null);
     const key = store.get(KEY);
     if (!key) { email = waiting(); $("email").value = email; return gate(!!email); }
