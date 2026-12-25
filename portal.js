@@ -647,6 +647,7 @@
       else throw 0;
     } catch { $("gateMsg").textContent = "Couldn't sign in. Please try again, or use the email code."; }
   }
+  $("byInvite").hidden = !!cfg.invites;
   let googleReady = false;
   function drawGoogle() {
     if (googleReady || !(DEMO || cfg.googleClientId)) return; googleReady = true;
