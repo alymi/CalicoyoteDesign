@@ -242,6 +242,17 @@ window.PortalDesk = ({ openAs, $, el, call, show, trail, talk, uploader, state, 
   });
   /* sharing: the QR card and the links */
   const base = location.href.split(/[?#]/)[0].replace(/[^\/]*$/, "");
-  [["shareLink", base], ["shareGuide", base + "guide/"]].forEach(([id, u]) => { $(id).onclick = async () => { let ok = true; try { await navigator.clipboard.writeText(u); } catch { ok = false; } $("shareMsg").textContent = ok ? "Copied: " + u : u; }; });
+  /* the QR card is only made once invites are open and the button is pressed */
+  if (window.PORTAL.invites) {
+    const b = $("shareOpen"), box = $("share"); b.disabled = false; b.classList.remove("soon"); b.textContent = "Welcome someone new";
+    b.onclick = () => {
+      if (!box.childElementCount) {
+        const img = el("img"), side = el("div"), save = el("a", "btn lite", "Save this card"), msg = el("p", "msg soft"); img.src = "img/qr.jpg"; img.width = 1080; img.height = 1920; img.alt = "Calicoyote holding a QR code that opens the portal"; save.href = "img/qr.jpg"; save.download = "calicoyote-design-qr.jpg"; msg.id = "shareMsg"; msg.setAttribute("role", "status");
+        const copy = (id, label, u) => { const c = el("button", "btn lite", label); c.type = "button"; c.id = id; c.onclick = async () => { let ok = true; try { await navigator.clipboard.writeText(u); } catch { ok = false; } msg.textContent = ok ? "Copied: " + u : u; }; return c; };
+        side.append(el("p", "", "One place for everything about your website. Point your phone's camera at the card, then sign in with your own email."), save, copy("shareLink", "Copy the link", base), copy("shareGuide", "Copy the how-it-works guide", base + "guide/"), msg); box.append(img, side);
+      }
+      box.hidden = !box.hidden; b.setAttribute("aria-expanded", String(!box.hidden));
+    };
+  }
   return { load, draw, person, web, messages: who => mails.filter(m => m.client === who), stop: () => { clearTimeout(timer); items = []; mails = []; places = null; job = null; loaded = false; tidied = false; openCard = looseDrawn = ""; } };
 };

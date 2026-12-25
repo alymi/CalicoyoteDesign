@@ -15,7 +15,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Calicoyote">
 <link rel="preload" href="fonts/almendra-bold.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="portal.css?v=31">
+<link rel="stylesheet" href="portal.css?v=32">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -226,9 +226,9 @@
       <label for="askWhy">Why, and what should they do there?</label><textarea id="askWhy" rows="2" maxlength="300"></textarea>
       <button id="askSend" class="btn">Email them</button><p id="askFormMsg" class="msg" role="alert"></p>
     </form>
-    <h2 class="gap2">Your website portal</h2>
-    <div class="panel share"><img src="img/qr.jpg" width="1080" height="1920" alt="Calicoyote holding a QR code that opens the portal" loading="lazy">
-      <div><p>One place for everything about your website. Point your phone's camera at the card, then sign in with your own email.</p><a class="btn lite" href="img/qr.jpg" download="calicoyote-design-qr.jpg">Save this card</a><button type="button" id="shareLink" class="btn lite">Copy the link</button><button type="button" id="shareGuide" class="btn lite">Copy the how-it-works guide</button><p id="shareMsg" class="msg soft" role="status"></p></div></div>
+    <!-- closed for now: nobody new is invited. desk.js opens it when config.js says invites: true -->
+    <button type="button" id="shareOpen" class="btn lite soon" aria-expanded="false" aria-controls="share" disabled>Welcome someone new<b>Closed for now</b></button>
+    <div id="share" class="panel share" hidden></div>
     <button id="deskOut" class="link quiet">Sign out</button>
   </section>
 
@@ -289,8 +289,8 @@
       <div><h2>Keep this on your phone</h2><p id="installHow"></p><button id="installBtn" class="btn small" hidden>Install app</button></div>
     </div>
 </main>
-<script src="config.js?v=31"></script>
-<script src="desk.js?v=31"></script>
-<script src="portal.js?v=31"></script>
+<script src="config.js?v=32"></script>
+<script src="desk.js?v=32"></script>
+<script src="portal.js?v=32"></script>
 </body>
 </html>
