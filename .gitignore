@@ -1,0 +1,4 @@
+# Never public: the backend's working copy, private links and design sources.
+apps-script/
+private/
+looks/

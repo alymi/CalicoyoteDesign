@@ -1,4 +1,4 @@
-@font-face{font-family:"Lilita One";src:url(fonts/lilita-one.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Almendra;font-weight:700;src:url(fonts/almendra-bold.woff2) format("woff2");font-display:swap}
 @font-face{font-family:Nunito;src:url(fonts/nunito.woff2) format("woff2");font-weight:600 800;font-display:swap}
 :root{--ink:#3b2417;--teal:#125f5b;--rust:#c0662a;--pan:rgba(255,249,238,.9);--opal:linear-gradient(100deg,#f7c65f,#f49a55 42%,#ee9a86 70%,#8ccabf);--bad:#9c2413;--line:3px solid var(--ink);--drop:0 5px 0 var(--ink)}
 *{box-sizing:border-box}[hidden]{display:none!important}
@@ -8,21 +8,21 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;background:linear-grad
 .skip{position:absolute;left:-999px}.skip:focus{left:12px;top:12px;background:#fff;padding:8px;z-index:9}
 .top,main{width:100%;max-width:480px;margin:auto;padding:0 20px}
 .top{display:flex;align-items:center;gap:8px;padding-top:max(18px,env(safe-area-inset-top));min-height:66px}
-.studio{font:400 27px/1 "Lilita One",Nunito,sans-serif;margin:0;flex:1}.site{margin:0;font-weight:700}
-.back{border:0;background:none;color:inherit;font:400 40px/36px "Lilita One";width:44px;height:44px;margin-left:-14px;padding:0 0 6px;cursor:pointer}
+.studio{font:700 27px/1.1 Almendra,Nunito,serif;margin:0}
+.back{border:0;background:none;color:inherit;font:700 40px/36px Almendra;width:44px;height:44px;margin-left:-14px;padding:0 0 6px;cursor:pointer}
 .demo{width:max-content;margin:0 auto;background:var(--ink);color:#fff;border-radius:99px;padding:2px 14px;font-size:15px}
 main{padding-bottom:max(40px,env(safe-area-inset-bottom))}
-h1,h2{font-family:"Lilita One",Nunito,sans-serif;font-weight:400;line-height:1.12;margin:0;text-wrap:balance;overflow-wrap:anywhere}h1{font-size:28px;outline:0}h1:focus-visible{outline:0}h2{font-size:20px}
+h1,h2{font-family:Almendra,Nunito,serif;font-weight:700;line-height:1.12;margin:0;text-wrap:balance;overflow-wrap:anywhere}h1{font-size:31px;outline:0}h1:focus-visible{outline:0}h2{font-size:23px}
 .coyote{position:relative;z-index:2;display:block;width:calc(100% + 10px);max-width:380px;height:auto;margin:14px auto -13px;pointer-events:none}
 .pose img{display:block;width:100%;height:auto}.pose.tall{margin-top:0}
 .panel{background:var(--pan);border:var(--line);border-radius:28px;padding:18px 20px;box-shadow:var(--drop)}
 .mid{text-align:center}.mid p{margin:5px 0 0}.mid .btn{margin-top:14px}.mid label{display:block;margin:8px 0}
-.btn{display:block;width:100%;min-height:62px;font:400 23px/1.1 "Lilita One",Nunito,sans-serif;color:var(--ink);background:var(--opal);border:var(--line);border-radius:26px;box-shadow:var(--drop);margin:20px 0 0;padding:10px 20px;cursor:pointer}
+.btn{display:block;width:100%;min-height:62px;font:700 26px/1.1 Almendra,Nunito,sans-serif;color:var(--ink);background:var(--opal);border:var(--line);border-radius:26px;box-shadow:var(--drop);margin:20px 0 0;padding:10px 20px;cursor:pointer}
 .btn:active{transform:translateY(4px);box-shadow:0 1px 0 var(--ink)}.btn:disabled{opacity:.6;cursor:wait}
 .btn.lite{background:var(--pan);font-size:20px;min-height:56px}.btn.small{font-size:18px;min-height:46px;margin-top:10px}
 .link{display:block;text-align:center;margin:12px auto;min-height:44px;padding:6px 14px;border:0;background:none;color:var(--teal);font:800 17px Nunito,sans-serif;cursor:pointer;text-decoration:underline;text-underline-offset:4px}
 :focus-visible{outline:4px solid var(--teal);outline-offset:3px}
-input:not([type]),input[type=email],textarea,select{width:100%;font:inherit;font-size:17px;color:inherit;background:#fffdf8;border:2px solid var(--ink);border-radius:16px;padding:11px 13px}textarea{resize:vertical;display:block}
+input:not([type]),input[type=email],input[type=text],input[type=tel],textarea,select{width:100%;font:inherit;font-size:17px;color:inherit;background:#fffdf8;border:2px solid var(--ink);border-radius:16px;padding:11px 13px}textarea{resize:vertical;display:block}
 ::placeholder{color:#7a6251;opacity:1}
 .msg{color:var(--bad);font-weight:800;margin:14px 4px 0;text-align:center}.msg:empty{display:none}.msg.soft{color:var(--ink)}
 /* lists */
@@ -53,7 +53,7 @@ input:not([type]),input[type=email],textarea,select{width:100%;font:inherit;font
 .pinbox{text-align:center;font-size:28px!important;font-weight:800;letter-spacing:.25em}.quiet{margin-top:28px;color:var(--ink);font-size:16px}
 .install{display:flex;gap:16px;align-items:center;margin-top:28px}.install img{border-radius:15px}.install p{margin:3px 0 0}
 @media(min-width:900px){body.wide main{max-width:980px}body.wide .top{max-width:980px}body.wide #reqForm{display:grid;grid-template-columns:430px 1fr;gap:36px}body.wide .viewer{height:min(68vh,700px)}body.wide .say{padding-top:22px}body.wide #reqForm.plain{display:block;max-width:560px;margin:auto}}
-@media(prefers-reduced-motion:no-preference){.coyote{animation:up .45s ease-out}@keyframes up{from{opacity:0;transform:translateY(16px)}}}
+@media(prefers-reduced-motion:no-preference){.coyote{animation:up .45s ease-out}@keyframes up{from{transform:translateY(16px)}}}
 .install.away{display:none}
 .gap{margin-top:24px}.gap .link{margin:10px auto 0}
 .look{cursor:default}
@@ -63,7 +63,7 @@ input:not([type]),input[type=email],textarea,select{width:100%;font:inherit;font
 .hero::before{content:"";position:absolute;left:5%;right:5%;top:7px;height:36%;border-radius:28px;background:linear-gradient(rgba(255,255,255,.8),rgba(255,255,255,.08))}
 .hero::after{content:"";position:absolute;inset:-40% auto -40% -40%;width:26%;transform:rotate(18deg);background:linear-gradient(90deg,transparent,rgba(255,255,255,.75),transparent)}
 .cats{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:20px}
-.cats button{min-height:118px;padding:14px 10px;border:var(--line);border-radius:26px;box-shadow:var(--drop);background:linear-gradient(rgba(255,255,255,.75),rgba(255,255,255,0) 55%),var(--c);color:var(--ink);font:400 19px/1.12 "Lilita One",Nunito,sans-serif;cursor:pointer}.cats button:active{transform:translateY(4px);box-shadow:0 1px 0 var(--ink)}.cats b{font-weight:400}
+.cats button{min-height:118px;padding:14px 10px;border:var(--line);border-radius:26px;box-shadow:var(--drop);background:linear-gradient(rgba(255,255,255,.75),rgba(255,255,255,0) 55%),var(--c);color:var(--ink);font:700 19px/1.12 Almendra,Nunito,sans-serif;cursor:pointer}.cats button:active{transform:translateY(4px);box-shadow:0 1px 0 var(--ink)}.cats b{font-weight:400}
 .cats [data-cat=change]{--c:#ffd58c}.cats [data-cat=add]{--c:#a5e0d3}.cats [data-cat=fix]{--c:#ffb3a3}.cats [data-cat=help]{--c:#e6c8f0}
 .ic{display:block;width:36px;height:36px;margin:0 auto 8px;background:var(--ink);-webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat}
 .ic.change{--i:url(img/ic-change.svg)}.ic.add{--i:url(img/ic-add.svg)}.ic.fix{--i:url(img/ic-fix.svg)}.ic.help{--i:url(img/ic-help.svg)}
@@ -84,3 +84,12 @@ input:not([type]),input[type=email],textarea,select{width:100%;font:inherit;font
 #mailNone{margin:0}#mailTitle{overflow-wrap:anywhere}.talk p{white-space:pre-wrap;overflow-wrap:anywhere}#mailForm .msg:empty{display:none}
 .bigNumber{display:block;margin:8px auto;font:800 76px/1.1 inherit;font-size:76px;line-height:1.1;letter-spacing:.06em;color:var(--teal)}.list form.row input{flex:1;min-width:0;margin:0}
 #ask .copy{display:block;width:100%;margin:14px 0 0;padding:14px 10px;font:inherit;font-weight:800;color:var(--ink);background:#fffdf8;border:2px dashed var(--teal);border-radius:16px;overflow-wrap:anywhere;cursor:pointer;user-select:text}#ask a.btn{display:block;text-decoration:none;text-align:center;margin-top:16px}
+
+#setupForm input{margin-top:14px;text-align:center}#setupForm h1:focus{outline:0}
+.hosts{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}.hosts button{min-height:54px;padding:6px 8px;border:2px solid var(--ink);border-radius:18px;background:#fffdf8;color:var(--ink);font:800 17px Nunito,sans-serif;cursor:pointer}.hosts button:active{background:var(--opal)}
+.list .link2{display:block}.list .row select{flex:1;min-width:0}
+
+.names{flex:1;min-width:0}.named .studio{font-size:19px;opacity:.6}
+.site{display:block;max-width:100%;min-height:44px;margin:-4px 0 0;padding:0;border:0;background:none;color:inherit;font:700 33px/1.15 Almendra,Nunito,serif;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}.site:not(:disabled)::after{content:" \203A";color:var(--rust)}.site:disabled{cursor:default}
+.page{margin:10px 0 14px}.gap2{margin:26px 0 10px}#account label,#account .label{display:block;margin:12px 0 4px;font-weight:800}#account .panel p{margin:0;overflow-wrap:anywhere}#account input{width:100%}.fine{margin:12px 4px;font-size:16px}
+#meList li{display:flex;align-items:center;gap:12px;padding:12px 0}#meList li>div{flex:1;min-width:0}#meList b,#meList small{display:block}#meList .ok{color:var(--teal);font-weight:800}#meList .own{font-size:15px;max-width:9em;text-align:right}

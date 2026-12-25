@@ -24,6 +24,10 @@
       else setTimeout(() => { demo.asks[0].status = "Done"; }, 7000); // pretend the sign-in finished
       return { ok: true };
     }
+    if (b.action === "account") return { ok: true, name: "", phone: "", emails: ["you@example.com"], you: "you@example.com", site: "https://example.com", services: [{ name: "GoDaddy", what: "Website hosting", state: "connected" }, { name: "Yelp", what: "Reviews", state: "connect" }, { name: "PayPal", what: "Payments", state: "own" }] };
+    if (b.action === "profile" || b.action === "signoutall") return { ok: true };
+    if (b.action === "access") return { ok: true, state: "waiting" };
+    if (b.action === "setup") return { ok: true, state: b.none ? "none" : b.host ? "waiting" : "host" };
     if (b.action === "start" || b.action === "signout") return { ok: true };
     if (b.action === "shots") return { ok: true, shots: demo.shots || {} };
     if (b.action === "google") return { ok: true, session: "demo" };
@@ -56,12 +60,13 @@
   const store = { get: k => { try { return localStorage.getItem(k); } catch { return null; } },
     set: (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} } };
   const WAIT = "portal-waiting"; // the address a code was just sent to, so a reload lands on the code step
-  const waiting = v => { try { if (v === undefined) { const w = JSON.parse(sessionStorage.getItem(WAIT)); return w && Date.now() - w.at < 6e5 ? w.email : ""; } v ? sessionStorage.setItem(WAIT, JSON.stringify({ email: v, at: Date.now() })) : sessionStorage.removeItem(WAIT); } catch { return ""; } };
+  let challenge = "";
+  const waiting = (v, c) => { try { if (v === undefined) { const w = JSON.parse(sessionStorage.getItem(WAIT)); return w && Date.now() - w.at < 6e5 && w.c ? (challenge = w.c, w.email) : ""; } v ? sessionStorage.setItem(WAIT, JSON.stringify({ email: v, c, at: Date.now() })) : sessionStorage.removeItem(WAIT); } catch { return ""; } };
   const newToken = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, "0")).join("");
   const el = (t, c, x) => { const n = document.createElement(t); if (c) n.className = c; if (x) n.textContent = x; return n; };
 
   /* screens: the phone's own Back button works too */
-  const SCREENS = { home: "homeTitle", new: "newTitle", sent: "sentTitle", one: "oneTitle", mail: "mailTitle", desk: "deskTitle", job: "jobTitle" }, main = () => desk ? "desk" : "home";
+  const SCREENS = { home: "homeTitle", new: "newTitle", sent: "sentTitle", one: "oneTitle", setup: "setupTitle", account: "accountTitle", mail: "mailTitle", desk: "deskTitle", job: "jobTitle" }, main = () => desk ? "desk" : "home";
   function show(name, push = true, id = null) {
     $("install").classList.toggle("away", name !== main());
     if (push) history.pushState({ name, id }, "");
@@ -72,15 +77,20 @@
     if (name === "mail") openMail(desk ? id : "");
     if (name === "job" && !desk.draw(id)) return show("desk", false);
     if (name === "new") { if (CATS[id]) useCat(id); drawPage(); }
-    if (name === "home") openCats(false);
+    if (name === "setup") setupStep("site"); if (name === "account") loadAccount(); if (name === "home") openCats(false);
     scrollTo(0, 0); $(SCREENS[name]).focus({ preventScroll: true });
   }
   /* messages: one conversation; the client sees theirs, the studio opens one per client */
   let mails = [], mailWho = "", mailToken = "", mailDrafts = {};
   const mailOf = () => desk ? desk.messages(mailWho) : mails;
+  let eraseArmed = 0;
+  $("mailErase").onclick = async () => {
+    if (Date.now() - eraseArmed > 8000) { eraseArmed = Date.now(); $("mailErase").textContent = "Tap again to erase every message for good"; return; }
+    eraseArmed = 0; try { const r = await call({ action: "erasemessages", client: mailWho }); if (!r.ok) throw 0; $("mailList").dataset.print = ""; await desk.load(); $("mailList").dataset.print = ""; drawMail(); $("mailErase").textContent = "Erased"; } catch { $("mailMsg").textContent = "That didn't go through. Please try again in a minute."; }
+  };
   function openMail(who) {
     mailWho = who || ""; mailToken = ""; $("mailText").value = mailDrafts[mailWho] || ""; $("mailMsg").textContent = "";
-    $("mailTitle").textContent = desk ? mailWho : "Messages"; $("mailList").dataset.print = ""; drawMail();
+    $("mailTitle").textContent = desk ? mailWho : "Messages"; $("mailList").dataset.print = ""; $("mailErase").hidden = !desk; $("mailErase").textContent = "Erase this conversation"; eraseArmed = 0; drawMail();
   }
   function drawMail() {
     if ($("mail").hidden) return;
@@ -122,14 +132,78 @@
     session = key;
     const r = await call({ action: "hello" });
     if (!r.ok) { session = ""; return false; }
-    store.set(KEY, key);
-    if (r.site) { $("site").textContent = r.site; document.title = cfg.studio + ": " + r.site; }
+    store.set(KEY, key); if (r.device) store.set("portal-device", r.device);
+    const site = (r.site || "").replace(/^https?:\/\//, ""); nameTop(r.dev ? "Studio" : r.brand || site || "My account", !!r.dev); if (site && !r.dev) document.title = cfg.studio + ": " + (r.brand || site);
     history.replaceState({ name: r.dev ? "desk" : "home" }, "");
     if (r.dev) { desk = deskKit = deskKit || window.PortalDesk({ $, el, call, show, trail, talk, uploader, state, showPics, livePage, drawMail }); show("desk", false); desk.load(); return true; }
     desk = null; views = r.views || {}; pages = r.pages; pageCat = "";
-    restoreDrafts(); show("home", false); loadList();
+    restoreDrafts(); setup = r.setup || ""; drawSetupBtn(); show("home", false); loadList(); if (setup === "ask") show("setup");
     return true;
   }
+
+  /* their name at the top opens My account: who they are, their website and its services. No password is ever asked for. */
+  function nameTop(t, plain) { $("site").textContent = t; $("site").hidden = !t; $("site").disabled = !!plain; $("site").setAttribute("aria-label", plain ? t : t + ", my account"); document.querySelector(".top").classList.toggle("named", !!t); }
+  $("site").onclick = () => { if ($("account").hidden) show("account"); };
+  let accountFor = "";
+  async function loadAccount() {
+    $("meMsg").textContent = $("svcMsg").textContent = ""; if (accountFor !== session) { $("meName").value = $("mePhone").value = $("meEmails").textContent = $("meSite").textContent = ""; $("meServices").hidden = true; }
+    const key = session; if (accountFor !== key) $("meSave").disabled = true; // a blank form must never replace what is saved
+    try {
+      const r = await call({ action: "account" }); if (!r.ok) throw 0; if (key !== session) return;
+      if (accountFor !== key || !$("meForm").contains(document.activeElement)) { $("meName").value = r.name; $("mePhone").value = r.phone; $("meHealth").checked = !!r.health; healthNote(); } accountFor = key; $("meSave").disabled = false;
+      $("meEmails").textContent = r.emails.join(", "); $("meSite").textContent = r.site ? r.site.replace(/^https?:\/\//, "") : setup.site ? setup.site + " (being connected)" : "Not set up yet"; $("meSetup").hidden = !!r.site;
+      $("meServices").hidden = !r.services.length;
+      $("meList").replaceChildren(...r.services.map(x => { const li = el("li"), d = el("div"); d.append(el("b", "", x.name), el("small", "", x.what)); li.append(d);
+        if (x.state === "connect") { const b = el("button", "side", "Connect"); b.type = "button"; b.setAttribute("aria-label", "Connect " + x.name); b.onclick = () => connectService(x.name, b); li.append(b); }
+        else li.append(el("span", x.state === "connected" ? "ok" : "own", { connected: "Connected", waiting: "In progress", own: "You sign in yourself" }[x.state])); return li; }));
+    } catch { $("svcMsg").textContent = ""; $("meMsg").textContent = "Couldn't load your account. Please try again in a minute."; }
+  }
+  const healthNote = () => { $("meHealthNote").hidden = !$("meHealth").checked; }; $("meHealth").onchange = healthNote;
+  async function connectService(service, b) {
+    b.disabled = true; $("svcMsg").textContent = "";
+    try { const r = await call({ action: "access", service }); if (!r.ok) throw r.error; if (r.state === "steps") return goHome(); await loadAccount(); $("svcMsg").textContent = `Thank you! ${service} will email you. Just say yes to it.`; }
+    catch (e) { $("svcMsg").textContent = e === "busy" ? "That's enough for today. Please try again tomorrow." : "That didn't go through. Please try again in a minute."; b.disabled = false; }
+  }
+  $("meForm").addEventListener("submit", async e => {
+    e.preventDefault(); const name = $("meName").value.trim(), phone = $("mePhone").value.trim(), bad = unsafe(name); if (bad) return void ($("meMsg").textContent = bad);
+    if (phone && !/^[\d\s()+.x-]{7,30}$/i.test(phone)) return void ($("meMsg").textContent = "Please check the phone number.");
+    $("meSave").disabled = true; let t = "Saved."; try { const r = await call({ action: "profile", name, phone, health: $("meHealth").checked }); if (!r.ok) throw 0; } catch { t = "That didn't save. Please try again in a minute."; } $("meMsg").textContent = t; $("meSave").disabled = false;
+  });
+  $("meSetup").onclick = () => show("setup");
+  $("meOut").onclick = async () => { $("meOut").disabled = true; try { const r = await call({ action: "signoutall" }); if (!r.ok) throw 0; signedOut("You're signed out everywhere."); } catch { $("meMsg").textContent = "That didn't go through. Please try again in a minute."; $("meForm").scrollIntoView(); } $("meOut").disabled = false; };
+
+  /* first visit: which website is theirs? One question at a time, and always skippable. */
+  let setup = "", setupAt = "site";
+  function drawSetupBtn() { $("setupBtn").hidden = !setup; $("setupBtn").textContent = setup === "ask" ? "Set up my website" : setup.none ? "I have a website now" : "My website: being connected"; }
+  $("setupBtn").onclick = () => show("setup");
+  function setupStep(at) {
+    setupAt = at; const said = setup.site || "", W = {
+      site: ["What's your website?", "Type its name or address.", "Next", "I don't have one yet"], host: ["Who is it with?", "Where you log in to change it or pay for it.", "", "I'm not sure"],
+      connected: ["You're all set!", "Your website is connected.", "Open my portal", ""], waiting: ["Got it, thank you!", "I'll connect your website and email you. You can send requests now.", "Open my portal", ""], none: ["That's fine!", "You can still send requests and messages.", "Open my portal", ""] }[at];
+    $("setupTitle").textContent = W[0]; $("setupText").textContent = W[1]; $("setupNext").textContent = W[2]; $("setupNext").hidden = !W[2]; $("setupSkip").textContent = W[3]; $("setupSkip").hidden = !W[3];
+    $("setupSite").hidden = at !== "site"; if (at === "site") $("setupSite").value = said; $("setupHosts").hidden = at !== "host"; $("setupMsg").textContent = "";
+    if (!$("setup").hidden) $("setupTitle").focus({ preventScroll: true });
+  }
+  let setupBusy = false;
+  async function tellSite(body) {
+    if (setupBusy) return; setupBusy = true; $("setupMsg").textContent = ""; $("setupNext").disabled = true;
+    try {
+      const r = await call({ action: "setup", ...body });
+      if (r.error === "busy") $("setupMsg").textContent = "That's a lot of tries. Please send me a message instead.";
+      else if (!r.ok) throw 0;
+      else { setup = r.state === "connected" ? "" : body.none ? { none: true } : { site: body.site }; drawSetupBtn(); setupStep(r.state); }
+    } catch { $("setupMsg").textContent = "That didn't go through. Please try again in a minute."; }
+    setupBusy = false; $("setupNext").disabled = false;
+  }
+  $("setupHosts").replaceChildren(...["GoDaddy", "Wix", "Squarespace", "WordPress", "Shopify", "Someone else"].map(h => { const b = el("button", "", h); b.type = "button"; b.onclick = () => tellSite({ site: setup.site, host: h }); return b; }));
+  $("setupSkip").onclick = () => setupAt === "host" ? tellSite({ site: setup.site, host: "Not sure" }) : tellSite({ none: true });
+  $("setupForm").addEventListener("submit", async e => {
+    e.preventDefault(); if (setupAt === "host") return;
+    if (setupAt !== "site") { $("setupNext").disabled = true; try { await open(session); } catch { goHome(); } $("setupNext").disabled = false; return; } // asks again, so their pages show up
+    const site = $("setupSite").value.trim(), bad = unsafe(site);
+    if (site.replace(/[^a-z0-9]/gi, "").length < 3 || bad) { $("setupMsg").textContent = bad || "Please type its name or address."; return $("setupSite").focus(); }
+    tellSite({ site });
+  });
 
   /* paw prints */
   function trail(k, labels) {
@@ -175,9 +249,11 @@
     }
     return p;
   }
+  // a page on the portal's own address must never be able to reach the portal
+  const boxFor = url => { try { return new URL(url).origin === location.origin ? "allow-scripts" : "allow-scripts allow-same-origin"; } catch { return ""; } };
   function livePage(v, width = $("pane").clientWidth) {
     const sheet = el("div", "sheet"), f = el("iframe"), k = width / PAGE_W;
-    f.title = "The page"; f.tabIndex = -1; f.setAttribute("sandbox", "allow-scripts allow-same-origin"); f.referrerPolicy = "no-referrer";
+    f.title = "The page"; f.tabIndex = -1; f.setAttribute("sandbox", boxFor(v.url)); f.referrerPolicy = "no-referrer";
     f.style.height = v.h + "px"; f.style.transform = `scale(${k})`; sheet.style.height = v.h * k + "px"; f.src = v.url; sheet.append(f, el("div", "tapper look"));
     if (v.y) { const pin = el("div", "pin"); pin.append(el("i", "paw")); pin.style.left = (v.x || 195) * k + "px"; pin.style.top = v.y * k + "px"; sheet.append(pin); }
     return sheet;
@@ -340,7 +416,7 @@
     if (!v) return;
     const s = $("viewer").clientWidth / PAGE_W, f = $("frame");
     f.style.height = v.h + "px"; f.style.transform = `scale(${s})`; $("sheet").style.height = v.h * s + "px";
-    if (f.getAttribute("src") !== v.url && /^https:\/\//.test(v.url)) f.src = v.url;
+    if (f.getAttribute("src") !== v.url && /^https:\/\//.test(v.url)) { f.setAttribute("sandbox", boxFor(v.url)); f.src = v.url; }
     drawPin();
   }
   function drawPin() { const s = $("viewer").clientWidth / PAGE_W; $("pin").hidden = !spot; if (spot) { $("pin").style.left = spot.x * s + "px"; $("pin").style.top = spot.y * s + "px"; } }
@@ -433,7 +509,7 @@
     if (DEMO) $("demo").textContent = pinStep ? "Preview: no email is sent. Type any 6 numbers" : "Preview: nothing is sent";
     $("gateBtn").textContent = pinStep ? "Open my portal" : "Email me a code"; $("gateMsg").textContent = msg; $("otp").value = "";
   }
-  function signedOut(msg) { session = ""; desk?.stop(); desk = null; items = []; mails = []; mailDrafts = {}; $("mailList").replaceChildren(); ask = null; current = null; clearTimeout(askTimer); $("ask").hidden = true; store.set(KEY, null); for (const k in shotCache) delete shotCache[k]; $("site").textContent = ""; gate(false, msg); }
+  function signedOut(msg) { session = ""; desk?.stop(); desk = null; items = []; mails = []; mailDrafts = {}; $("mailList").replaceChildren(); ask = null; current = null; clearTimeout(askTimer); $("ask").hidden = true; store.set(KEY, null); for (const k in shotCache) delete shotCache[k]; nameTop(""); accountFor = ""; gate(false, msg); }
   /* the real Google button; Google sends back a signed note saying who they are, and the backend checks it */
   async function googleIn(credential) {
     $("gateMsg").textContent = "";
@@ -463,12 +539,12 @@
     if (pinStep && pin.length !== 6) { $("gateMsg").textContent = "The code has 6 numbers."; return $("otp").focus(); }
     b.disabled = true;
     try {
-      if (!pinStep) { email = $("email").value.trim(); const r = await call({ action: "start", email }); if (r.error === "busy") { $("gateMsg").textContent = "That's a lot of codes. Please use the newest one we sent, or try again later today."; b.disabled = false; return; } if (!r.ok) throw 0; waiting(email); gate(true); $("otp").focus(); }
+      if (!pinStep) { email = $("email").value.trim(); const r = await call({ action: "start", email, device: store.get("portal-device") || "" }); challenge = r.challenge || ""; if (r.error === "busy") { $("gateMsg").textContent = "That's a lot of codes. Please use the newest one we sent, or try again later today."; b.disabled = false; return; } if (!r.ok) throw 0; waiting(email, challenge); gate(true); $("otp").focus(); }
       else {
-        const r = await call({ action: "verify", email, pin });
+        const r = await call({ action: "verify", email, pin, challenge });
         if (!r.ok && r.error !== "pin") throw 0;
         if (!r.ok) { $("gateMsg").textContent = "That code didn't work. Please check it, or get a new one."; $("otp").select(); }
-        else { waiting(null); if (!await open(r.session)) throw 0; }
+        else { waiting(null); if (r.device) store.set("portal-device", r.device); if (!await open(r.session)) throw 0; }
       }
     } catch { $("gateMsg").textContent = "Couldn't connect. Please try again in a minute."; }
     b.disabled = false;

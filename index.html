@@ -14,15 +14,15 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Calicoyote">
-<link rel="preload" href="fonts/lilita-one.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="portal.css?v=10">
+<link rel="preload" href="fonts/almendra-bold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="portal.css?v=11">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="top">
   <button id="back" class="back" aria-label="Back" hidden>&#8249;</button>
-  <p id="studio" class="studio"></p>
-  <p id="site" class="site"></p>
+  <div class="names"><p id="studio" class="studio"></p>
+  <button type="button" id="site" class="site" hidden></button></div>
 </header>
 <p id="demo" class="demo" hidden>Preview: nothing is sent</p>
 
@@ -36,7 +36,7 @@
       <input id="email" type="email" autocomplete="email" autocapitalize="off" spellcheck="false"></div>
       <div id="askPin" hidden><label for="otp">Type the 6-digit code from your email</label>
       <input id="otp" class="pinbox" inputmode="numeric" autocomplete="one-time-code" maxlength="7"></div>
-      <small id="pinHelp" hidden>Nothing after a minute? Check your spam folder, and that the address is right.</small>
+      <small id="pinHelp" hidden>Nothing after a minute? Check your spam folder, and that the address is right. If it still doesn't come, try again later today.</small>
       <p id="gateMsg" class="msg" role="alert"></p>
       <button id="gateBtn" class="btn">Email me a code</button>
       <button type="button" id="gateBack" class="link" hidden>Use a different email or get a new code</button>
@@ -55,6 +55,7 @@
     </div>
     <button id="mailBtn" class="btn lite">Messages</button>
     <p id="homeSub" class="rest" hidden>All done. Nothing needs you right now.</p>
+    <button id="setupBtn" class="btn lite" hidden></button>
     <div id="ask" class="panel mid gap" role="status" hidden>
       <h2 id="askTitle"></h2><b id="askNumber" class="bigNumber" hidden></b><p id="askText"></p><p id="askHow" hidden></p>
       <ol id="askSteps" hidden></ol>
@@ -68,6 +69,35 @@
     <div id="openBox" hidden><h2>On the trail</h2><ul id="openList" class="panel list"></ul></div>
     <div id="doneBox" hidden><h2>Finished</h2><ul id="doneList" class="panel list"></ul></div>
     <button id="signOut" class="link quiet">Sign out</button>
+  </section>
+
+  <section id="setup" hidden>
+    <img class="coyote" src="img/hello.webp" alt="" width="1000" height="527">
+    <form id="setupForm" class="panel mid" novalidate>
+      <h1 id="setupTitle" tabindex="-1"></h1><p id="setupText"></p>
+      <input id="setupSite" type="text" inputmode="url" autocomplete="url" autocapitalize="off" spellcheck="false" maxlength="150" placeholder="Its name or address" aria-labelledby="setupTitle">
+      <div id="setupHosts" class="hosts" hidden></div>
+      <p id="setupMsg" class="msg" role="alert"></p>
+      <button id="setupNext" class="btn"></button>
+      <button type="button" id="setupSkip" class="link"></button>
+    </form>
+  </section>
+
+  <section id="account" hidden>
+    <h1 id="accountTitle" class="page" tabindex="-1">My account</h1>
+    <form id="meForm" class="panel" novalidate>
+      <h2>About me</h2>
+      <label for="meName">Name</label><input id="meName" maxlength="80" autocomplete="name">
+      <label for="mePhone">Phone</label><input id="mePhone" type="tel" maxlength="30" autocomplete="tel">
+      <label class="tick" for="meHealth"><input id="meHealth" type="checkbox"> My website needs to follow HIPAA rules</label>
+      <p id="meHealthNote" class="soft" hidden>I'll follow them when I work on your website. Please leave patient details out of your requests.</p>
+      <p class="label">I sign in with</p><p id="meEmails"></p>
+      <button id="meSave" class="btn lite" disabled>Save</button><p id="meMsg" class="msg soft" role="status"></p>
+    </form>
+    <h2 class="gap2">My website</h2><div class="panel"><p id="meSite"></p><button type="button" id="meSetup" class="btn lite">Set up my website</button></div>
+    <div id="meServices" hidden><h2 class="gap2">My services</h2><ul id="meList" class="panel list"></ul><p id="svcMsg" class="msg" role="alert"></p>
+    <p class="fine">You never need to give me a password. Connecting adds me as a helper, and you can remove me any time.</p></div>
+    <button type="button" id="meOut" class="link quiet">Sign out on all my devices</button>
   </section>
 
   <section id="new" hidden>
@@ -129,12 +159,14 @@
       <label for="mailText" class="sr">Write a message</label><textarea id="mailText" rows="3" maxlength="3000" placeholder="Write a message"></textarea>
       <p id="mailMsg" class="msg" role="alert"></p><button id="mailSend" class="btn">Send</button>
     </form>
+    <button type="button" id="mailErase" class="link quiet" hidden>Erase this conversation</button>
   </section>
 
   <section id="desk" hidden>
     <img class="coyote" src="img/working.webp" alt="" width="1000" height="541">
     <h1 id="deskTitle" class="sr" tabindex="-1">Studio</h1>
     <p id="deskMsg" class="msg soft" role="status"></p>
+    <div id="deskNew" hidden><h2>Connect a website</h2><ul id="deskNewList" class="panel list"></ul></div>
     <div id="deskAsks" hidden><h2>Sign-ins</h2><ul id="deskAskList" class="panel list"></ul></div>
     <div id="deskMine" hidden><h2>Your turn</h2><ul id="deskMineList" class="panel list"></ul></div>
     <div id="deskWait" hidden><h2>Waiting on a client</h2><ul id="deskWaitList" class="panel list"></ul></div>
@@ -155,19 +187,21 @@
     <div class="panel mid gap"><h1 id="jobTitle" tabindex="-1"></h1><p id="jobState"></p><div id="jobTrail"></div></div>
     <div class="panel ask"><h2 id="jobWho"></h2><p id="jobAsk"></p><small id="jobMeta"></small><button type="button" id="jobSpotBtn" class="link" hidden></button><div id="jobSpot" class="viewer" hidden></div><button type="button" id="jobPicsBtn" class="link" hidden>Show the pictures</button><div id="jobPics" class="pics"></div></div>
     <div id="jobTalkBox" class="panel ask" hidden><h2>So far</h2><ul id="jobTalk" class="talk"></ul></div>
+    <div id="jobNeeds" class="panel ask" hidden><h2>Needs a step from them</h2><p id="jobNeedsText"></p><button type="button" id="jobNeedsBtn" class="btn lite">Ask them</button></div>
     <form id="jobForm" class="panel ask" novalidate>
-      <label for="jobReply" id="jobReplyLabel">Message to the client</label><textarea id="jobReply" rows="3" maxlength="3000"></textarea>
+      <p id="jobDraft" class="soft" hidden>This is a draft. Only you can see it until you send it.</p><label for="jobReply" id="jobReplyLabel">Message to the client</label><textarea id="jobReply" rows="3" maxlength="3000"></textarea>
       <details id="jobShow"><summary>Show what changed</summary>
         <label for="jobBefore">Old wording</label><textarea id="jobBefore" rows="2" maxlength="4000"></textarea>
         <label for="jobAfter">New wording</label><textarea id="jobAfter" rows="2" maxlength="4000"></textarea>
         <b>Before picture</b><ul id="beforeThumb" class="thumbs"></ul><div class="extras"><span class="pick"><input id="beforeFile" type="file" accept="image/*"><label for="beforeFile">+ Add</label></span></div>
         <b>After picture</b><ul id="afterThumb" class="thumbs"></ul><div class="extras"><span class="pick"><input id="afterFile" type="file" accept="image/*"><label for="afterFile">+ Add</label></span></div>
         <label class="tick" id="jobLiveBox"><input id="jobLive" type="checkbox"> The change is already on their site</label>
-        <p id="jobHave"></p>
+        <button type="button" id="jobDraftBtn" hidden></button><div id="jobDraftPics" class="pics"></div><p id="jobHave"></p>
       </details>
     </form>
     <p id="jobMsg" class="msg" role="alert"></p>
     <div id="jobBtns"></div>
+    <button type="button" id="jobStart" class="link quiet" hidden>Start the helper</button>
     <button id="jobErase" class="link quiet">Private details in here? Erase them</button>
   </section>
     <div id="install" class="panel install" hidden>
@@ -175,8 +209,8 @@
       <div><h2>Keep this on your phone</h2><p id="installHow"></p><button id="installBtn" class="btn small" hidden>Install app</button></div>
     </div>
 </main>
-<script src="config.js?v=10"></script>
-<script src="desk.js?v=10"></script>
-<script src="portal.js?v=10"></script>
+<script src="config.js?v=11"></script>
+<script src="desk.js?v=11"></script>
+<script src="portal.js?v=11"></script>
 </body>
 </html>
