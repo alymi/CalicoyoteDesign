@@ -8,7 +8,7 @@
     "Needs your answer": { k: 1, say: "I have a question for you", pose: "hello", turn: true }, "Ready for your review": { k: 2, say: "Ready for you to look at", pose: "review", turn: true },
     "Approved": { k: 2.5, say: "Approved, finishing it now", pose: "working" }, "Done": { k: 3, say: "Finished", pose: "done" } };
   const WORDS = ["Sent", "Working", "Ready", "Done"], state = i => STATES[i.status] || STATES.Received;
-  let actingName = "", actingTimer = 0, acting = ""; // the client whose portal the developer has opened
+  let actingTimer = 0, acting = ""; // the client whose portal the developer has opened
   let session = "", email = "", views = {}, items = [], spot = null, current = null, noteKind = "note", desk = null, deskKit = null;
 
   // Demo backend: only ever on the developer's own computer, so a real client can never get a pretend "sent".
@@ -143,7 +143,7 @@
     session = key;
     const r = await call({ action: "hello" });
     if (!r.ok) { session = ""; return false; }
-    document.body.classList.toggle("asThem", !!r.acting); $("acting").hidden = !r.acting; if (r.acting) $("actingText").textContent = actingName = `${r.brand || r.name}'s portal`;
+    document.body.classList.toggle("asThem", !!r.acting); $("acting").hidden = !r.acting; if (r.acting) $("actingText").textContent = `${r.brand || r.name}'s portal`;
     store.set(KEY, key); if (r.device) store.set("portal-device", r.device);
     const site = (r.site || "").replace(/^https?:\/\//, ""); nameTop(r.dev ? "Studio" : r.brand || site || "My account", !!r.dev); if (site && !r.dev) document.title = cfg.studio + ": " + (r.brand || site);
     history.replaceState({ name: r.dev ? "desk" : "home" }, "");
@@ -153,7 +153,7 @@
     return true;
   }
   /* the developer opens a client's portal, and leaves it again. Nothing from one view may be left over in the other. */
-  function wipe() { desk?.stop(); desk = null; items = []; mails = []; current = null; spot = null; drafts = {}; pageCat = ""; $("reqForm").reset(); reqPics.clear(); for (const k in shotCache) delete shotCache[k]; accountFor = bizFor = ""; bizDiffs = []; clearTimeout(bizTimer); clearTimeout(askTimer); agreement = null; $("openList").replaceChildren(); $("doneList").replaceChildren(); }
+  function wipe() { hideWhy(); desk?.stop(); desk = null; items = []; mails = []; current = null; spot = null; drafts = {}; pageCat = ""; $("reqForm").reset(); reqPics.clear(); for (const k in shotCache) delete shotCache[k]; accountFor = bizFor = ""; bizDiffs = []; clearTimeout(bizTimer); clearTimeout(askTimer); agreement = null; $("openList").replaceChildren(); $("doneList").replaceChildren(); }
   async function openAs(name) {
     acting = name; let ok = false; const kit = desk; try { ok = (await call({ action: "hello" })).ok; } catch {} if (!ok) { acting = ""; return false; }
     kit.stop(); wipe(); if (await open(session)) return true; leaveThem(); return true;
@@ -162,8 +162,20 @@
   $("actingLeave").onclick = leaveThem;
   // The same screens they see, but some buttons are the client's own word: they show under pink glass (portal.css has the same list) and do nothing. The backend refuses them too.
   const THEIRS = "#agreeForm button.btn, #good, #noteBtn, #noteSend, #mailSend, #setupNext, #setupSkip, #setupForm button, #meOut, #signOut, #meList .side, #ask button";
-  const onlyThem = e => { if (!acting || !(e.type === "submit" ? e.target.matches("#agreeForm, #noteForm, #mailForm, #setupForm") : e.target.closest?.(THEIRS))) return;
-    e.preventDefault(); e.stopImmediatePropagation(); $("actingText").textContent = "Only they can do that"; clearTimeout(actingTimer); actingTimer = setTimeout(() => { $("actingText").textContent = actingName; }, 2500); };
+  const WHY = [["#agreeForm button.btn", "Only they can sign. A signature has to be their own."], ["#good", "Only they can approve the work."], ["#noteBtn, #noteSend", "A note here would be in their name. To write as yourself, press Leave, then Messages."], ["#mailSend", "This would be sent in their name. To write as yourself, press Leave, then Messages."],
+    ["#setupNext, #setupSkip, #setupForm button", "Only they can answer this. You can connect their website in the studio."], ["#meOut", "This would sign them out everywhere."], ["#signOut", "This is their sign out. Press Leave to go back to the studio."], ["#meList .side", "Connecting this needs their own login."], ["#ask button", "Only they can do this sign-in step."]];
+  let whyFor = null;
+  const hideWhy = () => { clearTimeout(actingTimer); whyFor?.removeAttribute("aria-describedby"); whyFor = null; $("why").hidden = true; };
+  function showWhy(b) { // above the button, or below it when there is no room
+    hideWhy(); whyFor = b; const w = $("why"), r = b.getBoundingClientRect(); w.textContent = WHY.find(x => b.matches(x[0]))[1]; w.hidden = false; b.setAttribute("aria-describedby", "why");
+    const top = r.top - w.offsetHeight - 16, room = top > $("acting").getBoundingClientRect().bottom, mid = r.left + r.width / 2, left = Math.max(12, Math.min(mid - w.offsetWidth / 2, document.documentElement.clientWidth - w.offsetWidth - 12));
+    w.classList.toggle("under", !room); w.style.top = (room ? top : r.bottom + 16) + "px"; w.style.left = left + "px"; w.style.setProperty("--tip", mid - left + "px"); }
+  const theirs = e => acting && e.target.closest?.(THEIRS);
+  const onlyThem = e => { const form = e.type === "submit" && acting && e.target.matches("#agreeForm, #noteForm, #mailForm, #setupForm"), b = form ? [...e.target.querySelectorAll("button")].find(x => x.matches(THEIRS) && x.offsetParent) : theirs(e); if (!form && !b) return;
+    e.preventDefault(); e.stopImmediatePropagation(); if (b) { showWhy(b); actingTimer = setTimeout(hideWhy, 5000); } };
+  for (const n of ["pointermove", "focusin"]) addEventListener(n, e => { const b = theirs(e); if (b && b !== whyFor && e.pointerType !== "touch") showWhy(b); });
+  for (const n of ["pointerout", "focusout"]) addEventListener(n, e => { if (whyFor && e.pointerType !== "touch" && !whyFor.contains(e.relatedTarget)) hideWhy(); });
+  addEventListener("scroll", hideWhy, { passive: true, capture: true }); addEventListener("keydown", e => { if (e.key === "Escape") hideWhy(); });
   addEventListener("click", onlyThem, true); addEventListener("submit", onlyThem, true);
 
   /* their name at the top opens My account: who they are, their website and its services. No password is ever asked for. */
