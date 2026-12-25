@@ -2,7 +2,7 @@
 window.PortalDesk = ({ $, el, call, show, trail, talk, uploader, state, showPics, livePage, drawMail }) => {
   const SAY = { "Received": "New", "In progress": "In progress", "Needs your answer": "Waiting for an answer", "Ready for your review": "Waiting for a yes", "Approved": "Approved: put it live", "Done": "Finished" };
   const WAITING = ["Needs your answer", "Ready for your review"];
-  let items = [], clients = [], asks = [], mails = [], job = null, timer = 0, loaded = false, armed = 0;
+  let items = [], clients = [], asks = [], mails = [], job = null, held = {}, timer = 0, loaded = false, armed = 0;
   const before = uploader("beforeFile", "beforeThumb", "jobMsg", 1), after = uploader("afterFile", "afterThumb", "jobMsg", 1);
 
   async function load() {
@@ -24,9 +24,12 @@ window.PortalDesk = ({ $, el, call, show, trail, talk, uploader, state, showPics
       d.append(el("b", "", c.name + (c.site ? " (" + c.site + ")" : "")), el("small", "", !m ? "Write to them" : (m.us ? "You: " : fresh(c) ? "New: " : "") + (m.text.length > 70 ? m.text.slice(0, 68) + "\u2026" : m.text))); b.append(d); b.onclick = () => show("mail", true, c.name); li.append(b); return li; }));
     const open = asks.filter(a => ["Asked", "Ready"].includes(a.status));
     $("deskAsks").hidden = !open.length;
-    $("deskAskList").replaceChildren(...open.map(a => { const li = el("li", a.status === "Ready" ? "ready" : ""), r = el("div", "row"), d = el("div"), b = el("button", "side", "All set"); b.type = "button";
-      d.append(el("b", "", a.client + ": " + a.service), el("small", "", a.status === "Ready" ? "They're ready now. Start the sign-in." : "Asked, waiting"));
-      b.onclick = async () => { b.disabled = true; try { await call({ action: "finish", id: a.id }); } catch {} load(); }; r.append(d, b); li.append(r); return li; }));
+    $("deskAskList").replaceChildren(...open.map(a => { const li = el("li", a.status === "Ready" ? "ready" : ""), r = el("div", "row"), d = el("div"), b = el("button", "side", "All set"), live = a.how === "approve" || a.how === "number"; b.type = "button";
+      d.append(el("b", "", a.client + ": " + a.service), el("small", "", a.status === "Ready" ? !live ? "They say it's done. Check it worked." : a.number ? "Showing them " + a.number : "They're ready now. Start the sign-in." : "Asked, waiting"));
+      b.onclick = async () => { b.disabled = true; try { await call({ action: "finish", id: a.id }); } catch {} load(); }; r.append(d, b); li.append(r);
+      if (a.status === "Ready" && live) { const f = el("form", "row"), i = el("input"), go = el("button", "side", "Show number"); i.inputMode = "numeric"; i.maxLength = 3; i.placeholder = "Number, if it shows one"; i.setAttribute("aria-label", "Number to show them"); i.id = "num-" + a.id; i.value = held[a.id] || ""; i.oninput = () => { held[a.id] = i.value; };
+        f.onsubmit = async e => { e.preventDefault(); if (!/^\d{1,3}$/.test(i.value.trim())) return i.focus(); go.disabled = true; try { await call({ action: "step", id: a.id, number: i.value.trim() }); held[a.id] = ""; } catch {} load(); }; f.append(i, go); li.append(f); }
+      return li; }));
     $("deskMsg").textContent = mine.length ? "" : items.length ? "All caught up." : "No requests yet.";
     const who = $("askWho").value; $("askWho").replaceChildren(...clients.filter(c => c.email).map(c => new Option(c.name))); if (who) $("askWho").value = who;
     $("services").replaceChildren(...services.map(x => new Option(x)));
@@ -92,8 +95,8 @@ window.PortalDesk = ({ $, el, call, show, trail, talk, uploader, state, showPics
     if (!$("askWho").value) { m.textContent = "Add a client's email in the Sheet first."; return; }
     if (!$("askWhat").value.trim() || !$("askWhy").value.trim()) { m.textContent = "Please fill in the service and why."; return; }
     $("askSend").disabled = true;
-    try { const r = await call({ action: "ask", client: $("askWho").value, service: $("askWhat").value, why: $("askWhy").value });
-      if (r.ok) { $("askWhat").value = $("askWhy").value = ""; m.className = "msg soft"; m.textContent = "Asked. You'll get an email when they're ready."; load(); }
+    try { const r = await call({ action: "ask", client: $("askWho").value, service: $("askWhat").value, why: $("askWhy").value, how: $("askHowPick").value });
+      if (r.ok) { $("askWhat").value = $("askWhy").value = $("askHowPick").value = ""; m.className = "msg soft"; m.textContent = "Asked. You'll get an email when they're ready."; load(); }
       else m.textContent = r.error === "open" ? "You already asked for that one." : r.error === "busy" ? "That's today's limit for this client." : "That didn't go through."; }
     catch { m.textContent = "That didn't go through. Please try again in a minute."; }
     $("askSend").disabled = false;

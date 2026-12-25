@@ -15,7 +15,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Calicoyote">
 <link rel="preload" href="fonts/lilita-one.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="portal.css?v=8">
+<link rel="stylesheet" href="portal.css?v=9">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -56,7 +56,7 @@
     <button id="mailBtn" class="btn lite">Messages</button>
     <p id="homeSub" class="rest" hidden>All done. Nothing needs you right now.</p>
     <div id="ask" class="panel mid gap" role="status" hidden>
-      <h2 id="askTitle"></h2><p id="askText"></p>
+      <h2 id="askTitle"></h2><b id="askNumber" class="bigNumber" hidden></b><p id="askText"></p><p id="askHow" hidden></p>
       <ol id="askSteps" hidden></ol>
       <a id="askLink" class="link" target="_blank" rel="noopener noreferrer" hidden></a>
       <button id="askYes" class="btn"></button>
@@ -143,7 +143,8 @@
     <form id="askForm" class="panel ask" hidden novalidate>
       <label for="askWho">Client</label><select id="askWho"></select>
       <label for="askWhat">Which service?</label><input id="askWhat" list="services" maxlength="60" autocomplete="off"><datalist id="services"></datalist>
-      <label for="askWhy">Why? (the client reads this)</label><textarea id="askWhy" rows="2" maxlength="300"></textarea>
+      <label for="askHowPick">What will it ask them for?</label><select id="askHowPick"><option value="">The usual for this service</option><option value="invite">Nothing: they add me as a helper</option><option value="approve">Tap Yes on their phone</option><option value="number">Match a number on their phone</option><option value="code">A code by text, email or app</option><option value="passkey">Fingerprint, face or security key</option></select>
+      <label for="askWhy">Why, and what should they do there?</label><textarea id="askWhy" rows="2" maxlength="300"></textarea>
       <button id="askSend" class="btn">Email them</button><p id="askFormMsg" class="msg" role="alert"></p>
     </form>
     <button id="deskOut" class="link quiet">Sign out</button>
@@ -173,8 +174,8 @@
       <div><h2>Keep this on your phone</h2><p id="installHow"></p><button id="installBtn" class="btn small" hidden>Install app</button></div>
     </div>
 </main>
-<script src="config.js?v=8"></script>
-<script src="desk.js?v=8"></script>
-<script src="portal.js?v=8"></script>
+<script src="config.js?v=9"></script>
+<script src="desk.js?v=9"></script>
+<script src="portal.js?v=9"></script>
 </body>
 </html>

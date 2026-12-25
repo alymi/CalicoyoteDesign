@@ -209,30 +209,40 @@
   }
 
   /* approving a sign-in: the client approves on their own phone; this only agrees the moment. Never a password or code. */
-  let ask = null, askTimer = 0;
+  // One entry per sign-in plugin: what they see when asked, then after they tap.
+  const KIND = {
+    invite: n => ({ title: `Can you add me to ${n}?`, say: "Then I use my own login, and never need yours.", yes: "I did it", after: "Thank you! Checking now", then: "I'll take it from here.", link: 1 }),
+    approve: n => ({ title: `Approve a ${n} sign-in?`, say: "Have your phone handy, then tap below.", yes: "I'm ready", after: "Watch your phone", then: `${n} will ask if it's you. Approve it there. Never share a code with anyone, including here.` }),
+    number: n => ({ title: `Approve a ${n} sign-in?`, say: `Have your phone handy. ${n} will ask you to match a number, and I'll show it here.`, yes: "I'm ready", after: "Your number is coming", then: "Keep this open. The number shows here in a moment." }),
+    code: n => ({ title: `Can you sign in to ${n}?`, say: `${n} may send you a code. Type it only on ${n}'s own page. I never need it.`, yes: "I did it", after: "Thank you! Checking now", then: "I'll take it from here.", link: 1 }),
+    passkey: n => ({ title: `Can you sign in to ${n}?`, say: "This one uses your fingerprint, face or security key, so only you can do it.", yes: "I did it", after: "Thank you! Checking now", then: "I'll take it from here.", link: 1 }) };
+  let ask = null, askTimer = 0; const pace = () => ask?.status === "Ready" && ask.how === "number" ? 2500 : 8000;
   function drawAsk(list) {
     const was = ask; ask = list.find(a => a.status === "Ready") || list.find(a => a.status === "Asked") || null; clearTimeout(askTimer);
-    if (ask && was && ask.id === was.id && ask.status === was.status) { askTimer = setTimeout(checkAsk, 8000); return; } // unchanged: don't disturb screen readers
-    $("askMsg").textContent = ""; $("askSteps").hidden = $("askLink").hidden = true; $("askYes").hidden = $("askNo").hidden = !ask || ask.status === "Ready";
+    if (ask && was && ask.id === was.id && ask.status === was.status && ask.how === was.how && (ask.number || "") === (was.number || "")) { askTimer = setTimeout(checkAsk, pace()); return; } // unchanged: don't disturb screen readers
+    $("askMsg").textContent = ""; $("askSteps").hidden = $("askLink").hidden = $("askNumber").hidden = true; $("askYes").hidden = $("askNo").hidden = !ask || ask.status === "Ready";
     if (!ask) {
+      $("askHow").hidden = true;
       if (was?.status !== "Ready") { $("ask").hidden = true; return; }
       const good = list.find(a => a.id === was.id)?.status === "Done"; $("askTitle").textContent = good ? "Thank you!" : "We ran out of time";
       $("askText").textContent = good ? "That's everything for now." : "No problem. I'll ask again when I'm ready. If your phone asks about a sign-in now, say no.";
       return;
     }
-    const ready = ask.status === "Ready", tap = ask.how === "approve", n = ask.service;
+    const ready = ask.status === "Ready", n = ask.service, k = (KIND[ask.how] || KIND.code)(n), number = ready && ask.how === "number" && ask.number || "";
     $("ask").hidden = false;
-    $("askTitle").textContent = !ready ? (tap ? `Approve a ${n} sign-in?` : ask.how === "invite" ? `Can you add me to ${n}?` : `Can you sign in to ${n}?`) : tap ? "Watch your phone" : "Thank you! Checking now";
-    $("askText").textContent = !ready ? ask.why + (tap ? " Have your phone handy, then tap below." : "") : tap ? `${n} will ask if it's you. Approve it there. Never share a code with anyone, including here.` : "I'll take it from here.";
+    $("askTitle").textContent = number ? "Match this number" : ready ? k.after : k.title;
+    $("askText").textContent = number ? `Choose or type it in the ${n} message on your phone. Say no to any other number.` : ready ? k.then : ask.why;
+    $("askHow").textContent = k.say; $("askHow").hidden = ready;
+    $("askNumber").textContent = number; $("askNumber").hidden = !number;
     $("askSteps").replaceChildren(...(ask.steps || []).map(x => el("li", "", x))); $("askSteps").hidden = ready || !ask.steps?.length;
-    const link = !ready && /^https:\/\//.test(ask.link || ""); $("askLink").hidden = !link; if (link) { $("askLink").href = ask.link; $("askLink").textContent = "Open " + n; }
-    $("askYes").textContent = tap ? "I'm ready" : "I did it";
-    askTimer = setTimeout(checkAsk, 8000);
+    const link = !ready && k.link && /^https:\/\//.test(ask.link || ""); $("askLink").hidden = !link; if (link) { $("askLink").href = ask.link; $("askLink").textContent = "Open " + n; }
+    $("askYes").textContent = k.yes;
+    askTimer = setTimeout(checkAsk, pace());
   }
   async function checkAsk() {
     if (!session || !ask) return;
     if (!document.hidden) try { const r = await call({ action: "list" }); if (r.ok) return drawAsk(r.asks || []); } catch {}
-    clearTimeout(askTimer); askTimer = setTimeout(checkAsk, 8000);
+    clearTimeout(askTimer); askTimer = setTimeout(checkAsk, pace());
   }
   async function answerAsk(ready) {
     const a = ask; $("askYes").disabled = $("askNo").disabled = true; $("askMsg").textContent = "";
