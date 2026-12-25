@@ -112,4 +112,4 @@ html::-webkit-scrollbar-track{margin:4px 0;background:#ecd9be}
 .pagesList{list-style:none;margin:0;padding:0}.pagesList li{margin-top:16px;padding:4px 14px 8px;border:2px solid var(--ink);border-radius:18px;background:#fffdf8}.pagesList .row{display:flex;justify-content:space-between}.pagesList .viewer{margin-bottom:8px}.measure{position:fixed;left:-9999px;top:0;width:390px;height:844px;visibility:hidden}#deskSites .btn{margin-top:14px}
 #meOut,#meDelete,#personRemove,#webRemove,#looseClear{display:block;margin-left:auto;margin-right:auto}:is(#meOut,#meDelete,#personRemove,#webRemove,#looseClear)[hidden]{display:none}#meDeleteBox .btn{margin-top:14px}.btn.bad{background:var(--bad);color:#fff}
 .panel.list:empty,.plainList:empty{display:none}
-#pinHelp,#mailMsg:not(:empty){margin-top:14px}
+#pinHelp:not([hidden]){display:block}#pinHelp,#mailMsg:not(:empty){margin-top:14px}
