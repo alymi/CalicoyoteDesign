@@ -70,6 +70,8 @@
   let challenge = "", lastSent = "";
   const waiting = (v, c) => { try { if (v === undefined) { const w = JSON.parse(sessionStorage.getItem(WAIT)); return w && Date.now() - w.at < 6e5 && w.c ? (challenge = w.c, w.email) : ""; } v ? sessionStorage.setItem(WAIT, JSON.stringify({ email: v, c, at: Date.now() })) : sessionStorage.removeItem(WAIT); } catch { return ""; } };
   const newToken = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, "0")).join("");
+  /* our own words, with web addresses you can tap */
+  const linked = (p, text) => { p.replaceChildren(...String(text).split(/(https:\/\/[^\s"<>]+)/).map((x, i) => { if (i % 2 === 0) return x; const a = el("a", "", x.replace("https://", "")); a.href = x; a.target = "_blank"; a.rel = "noopener noreferrer"; return a; })); return p; };
   const el = (t, c, x) => { const n = document.createElement(t); if (c) n.className = c; if (x) n.textContent = x; return n; };
 
   /* screens: the phone's own Back button works too */
@@ -108,7 +110,7 @@
     if ($("mail").hidden) return;
     const list = mailOf(), box = $("mailList"), print = mailWho + list.map(m => m.id).join(); if (box.dataset.print === print) return;
     box.dataset.print = print; $("mailNone").hidden = !!list.length;
-    box.replaceChildren(...list.map(m => { const mine = m.us === !!desk, li = el("li", mine ? "mine" : ""); li.append(el("small", "", (mine ? "You" : desk ? "Client" : cfg.studio) + " \u00b7 " + when(m.date)), el("p", "", m.text)); return li; }));
+    box.replaceChildren(...list.map(m => { const mine = m.us === !!desk, li = el("li", mine ? "mine" : ""); li.append(el("small", "", (mine ? "You" : desk ? "Client" : cfg.studio) + " \u00b7 " + when(m.date)), m.us ? linked(el("p"), m.text) : el("p", "", m.text)); return li; }));
     box.lastElementChild?.scrollIntoView({ block: "center" });
     const fresh = list.filter(m => m.us !== !!desk && !m.seen);
     if (fresh.length && !acting) call({ action: "seen", client: mailWho, id: fresh.at(-1).id }).then(r => { if (r.ok) { fresh.forEach(m => { m.seen = true; }); drawMailBtn(); } }).catch(() => {});
@@ -504,7 +506,7 @@
     const st = state(current), k = st.k, asks = current.status === "Needs your answer", ready = k === 2;
     pose($("onePose"), st.pose); $("laptop").hidden = !ready;
     $("oneTitle").textContent = current.title; $("oneState").textContent = ready ? "Take a look!" : st.say; $("oneTrail").replaceChildren(trail(k, true));
-    $("oneReply").hidden = !current.reply; $("oneReply").querySelector("h2").textContent = asks ? "My question" : "Reply"; $("oneReply").querySelector("p").textContent = current.reply || "";
+    $("oneReply").hidden = !current.reply; $("oneReply").querySelector("h2").textContent = asks ? "My question" : "Reply"; linked($("oneReply").querySelector("p"), current.reply || "");
     $("oneAsk").textContent = current.details || current.title; $("oneMeta").textContent = [current.id, when(current.date), String(current.page || "").split(":")[0]].filter(Boolean).join(" \u00b7 ");
     const said = talk(current.notes, false); $("oneTalk").replaceChildren(...said); $("oneTalkBox").hidden = !said.some(x => x.className);
     $("onePics").replaceChildren(); const pics = current.pics > 0 || /\(\d+ pictures?\)/.test(current.notes || ""); $("onePicsBtn").hidden = !pics; $("onePicsBtn").onclick = showPics($("onePics"), current.id, "sent", $("onePicsBtn"));
