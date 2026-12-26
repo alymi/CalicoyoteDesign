@@ -15,7 +15,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Calicoyote">
 <link rel="preload" href="fonts/almendra-bold.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="portal.css?v=35">
+<link rel="stylesheet" href="portal.css?v=36">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -59,6 +59,7 @@
     <button id="mailBtn" class="btn lite">Messages</button>
     <p id="homeSub" class="rest" hidden>All done. Nothing needs you right now.</p>
     <button id="setupBtn" class="btn lite" hidden></button>
+    <button type="button" id="hostBtn" class="btn" hidden>Connect my hosting</button>
     <div id="ask" class="panel mid gap" role="status" hidden>
       <h2 id="askTitle"></h2><b id="askNumber" class="bigNumber" hidden></b><p id="askText"></p><p id="askHow" hidden></p>
       <ol id="askSteps" hidden></ol>
@@ -102,6 +103,22 @@
     </form>
   </section>
 
+  <section id="host" hidden>
+    <form id="hostForm" class="panel mid ask" novalidate autocomplete="off">
+      <h1 id="hostTitle" tabindex="-1">Connect my hosting</h1>
+      <p id="hostText"></p>
+      <div id="hostFields">
+        <label for="hostServer">FTP server</label><input id="hostServer" maxlength="100" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="ftp.example.com">
+        <label for="hostUser">FTP user name</label><input id="hostUser" maxlength="120" autocapitalize="off" autocomplete="off" spellcheck="false">
+        <label for="hostPass">FTP password</label><input id="hostPass" type="password" maxlength="200" autocomplete="off">
+        <p class="fine">Your browser locks this before it is sent. Only the program that updates your website can open it. I can't read it.</p>
+      </div>
+      <p id="hostMsg" class="msg" role="alert"></p>
+      <button id="hostSend" class="btn">Lock and send</button>
+      <button type="button" id="hostHelp" class="link">I don't know my login</button>
+    </form>
+  </section>
+
   <section id="account" hidden>
     <h1 id="accountTitle" class="page" tabindex="-1">My account</h1>
     <form id="meForm" class="panel" novalidate>
@@ -113,12 +130,12 @@
       <p class="label">I sign in with</p><p id="meEmails"></p>
       <button id="meSave" class="btn lite" disabled>Save</button><p id="meMsg" class="msg soft" role="status"></p>
     </form>
-    <h2 class="gap2">My website</h2><div class="panel"><p id="meSite"></p><button type="button" id="meSetup" class="btn lite">Set up my website</button></div>
+    <h2 class="gap2">My website</h2><div class="panel"><p id="meSite"></p><button type="button" id="meSetup" class="btn lite">Set up my website</button><p id="meHostText" class="soft" hidden></p><button type="button" id="meHost" class="btn lite" hidden></button></div>
     <h2 class="gap2">My business</h2><div class="panel"><p id="meBizText"></p><button type="button" id="meBiz" class="btn lite">My business details</button></div>
     <div id="meAgree" hidden><h2 class="gap2">My agreement</h2><div class="panel"><p id="meSigned"></p><button type="button" id="meRead" class="btn lite">Read it</button></div></div>
     <div id="meServices" hidden><h2 class="gap2">My services</h2><ul id="meList" class="panel list"></ul><button type="button" id="wantOpen" class="link" aria-expanded="false" aria-controls="wantForm">+ Connect something else</button>
     <form id="wantForm" class="panel ask" hidden novalidate><label for="wantName">What would you like to connect?</label><input id="wantName" maxlength="60" list="wantKnown" autocomplete="off" placeholder="Calendly"><datalist id="wantKnown"></datalist><label for="wantWhy">What do you use it for?</label><input id="wantWhy" maxlength="100" autocomplete="off" placeholder="Booking visits"><button id="wantSend" class="btn lite">Ask for it</button></form><p id="svcMsg" class="msg" role="alert"></p>
-    <p class="fine">You never need to give me a password. Connecting adds me as a helper, and you can remove me any time.</p></div>
+    <p class="fine">You never need to give me the password for these. Connecting adds me as a helper, and you can remove me any time.</p></div>
     <button type="button" id="meOut" class="link quiet">Sign out on all my devices</button>
     <button type="button" id="meDelete" class="link quiet" aria-expanded="false" aria-controls="meDeleteBox">Delete my account</button>
     <div id="meDeleteBox" class="panel" hidden><h2>Delete my account?</h2><p id="meDeleteText"></p><button type="button" id="meDeleteYes" class="btn bad">Delete everything</button><button type="button" id="meDeleteNo" class="btn lite">Keep my account</button><p id="meDeleteMsg" class="msg" role="alert"></p></div>
@@ -290,8 +307,8 @@
       <div><h2>Keep this on your phone</h2><p id="installHow"></p><button id="installBtn" class="btn small" hidden>Install app</button></div>
     </div>
 </main>
-<script src="config.js?v=35"></script>
-<script src="desk.js?v=35"></script>
-<script src="portal.js?v=35"></script>
+<script src="config.js?v=36"></script>
+<script src="desk.js?v=36"></script>
+<script src="portal.js?v=36"></script>
 </body>
 </html>

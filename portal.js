@@ -9,7 +9,7 @@
     "Approved": { k: 2.5, say: "Approved, finishing it now", pose: "working" }, "Done": { k: 3, say: "Finished", pose: "done" } };
   const WORDS = ["Sent", "Working", "Ready", "Done"], state = i => STATES[i.status] || STATES.Received;
   let actingTimer = 0, acting = ""; // the client whose portal the developer has opened
-  let session = "", email = "", views = {}, items = [], spot = null, current = null, noteKind = "note", desk = null, deskKit = null;
+  let session = "", email = "", views = {}, items = [], spot = null, current = null, noteKind = "note", desk = null, deskKit = null, siteNow = "";
 
   // Demo backend: only ever on the developer's own computer, so a real client can never get a pretend "sent".
   const DEMO = ["127.0.0.1", "localhost"].includes(location.hostname);
@@ -73,10 +73,10 @@
   const el = (t, c, x) => { const n = document.createElement(t); if (c) n.className = c; if (x) n.textContent = x; return n; };
 
   /* screens: the phone's own Back button works too */
-  const SCREENS = { home: "homeTitle", new: "newTitle", sent: "sentTitle", one: "oneTitle", agree: "agreeTitle", setup: "setupTitle", account: "accountTitle", biz: "bizTitle", person: "personTitle", mail: "mailTitle", desk: "deskTitle", job: "jobTitle", web: "webTitle" }, main = () => desk ? "desk" : "home";
+  const SCREENS = { home: "homeTitle", new: "newTitle", sent: "sentTitle", one: "oneTitle", agree: "agreeTitle", setup: "setupTitle", host: "hostTitle", account: "accountTitle", biz: "bizTitle", person: "personTitle", mail: "mailTitle", desk: "deskTitle", job: "jobTitle", web: "webTitle" }, main = () => desk ? "desk" : "home";
   function show(name, push = true, id = null) {
     if (desk ? !["desk", "job", "person", "mail", "web"].includes(name) : ["desk", "job", "person", "web"].includes(name)) name = main(); // an old Back step from the other view
-    if (!agreed && ["new", "setup", "biz"].includes(name)) name = "agree"; // nothing starts before they sign
+    if (!agreed && ["new", "setup", "biz", "host"].includes(name)) name = "agree"; // nothing starts before they sign
     $("install").classList.toggle("away", name !== main());
     if (push) history.pushState({ name, id, from: Object.keys(SCREENS).find(s => !$(s).hidden) || "" }, "");
     $("gate").hidden = true; if (DEMO) $("demo").textContent = "Preview: nothing is sent";
@@ -89,7 +89,7 @@
     if (name === "web" && !desk?.web(id)) return show(main(), false);
     if (name === "biz") openBiz(); else clearTimeout(bizTimer);
     if (name === "new") { if (CATS[id]) useCat(id); drawPage(); }
-    if (name === "agree") loadAgreement(); if (name === "setup") setupStep("site"); if (name === "account") loadAccount(); if (name === "home") openCats(false);
+    if (name === "agree") loadAgreement(); if (name === "setup") setupStep("site"); if (name === "host") drawHost(); else $("hostPass").value = ""; if (name === "account") loadAccount(); if (name === "home") openCats(false);
     scrollTo(0, 0); $(SCREENS[name]).focus({ preventScroll: true }); $("site").classList.toggle("away", name === "account"); const head = $(SCREENS[name]).textContent.trim(); document.title = cfg.studio + (head && name !== "home" ? ": " + head : "");
   }
   /* messages: one conversation; the client sees theirs, the studio opens one per client */
@@ -150,12 +150,12 @@
     const site = (r.site || "").replace(/^https?:\/\//, ""); nameTop(r.dev ? "Admin View" : r.brand || site || "My account", !!r.dev);
     history.replaceState({ name: r.dev ? "desk" : "home" }, "");
     if (r.dev) { desk = deskKit = deskKit || window.PortalDesk({ openAs, $, el, call, show, trail, talk, uploader, state, showPics, livePage, drawMail }); show("desk", false); desk.load(); return true; }
-    desk = null; views = r.views || {}; pages = r.pages; pageCat = "";
-    restoreDrafts(); setup = r.setup || ""; agreed = r.agreed !== false; drawSetupBtn(); show("home", false); loadList(); if (!agreed) show("agree"); else if (setup === "ask") show("setup");
+    desk = null; views = r.views || {}; siteNow = r.site || ""; pages = r.pages; pageCat = "";
+    restoreDrafts(); setup = r.setup || ""; hosting = r.hosting || null; agreed = r.agreed !== false; drawSetupBtn(); show("home", false); loadList(); if (!agreed) show("agree"); else if (setup === "ask") show("setup");
     return true;
   }
   /* the developer opens a client's portal, and leaves it again. Nothing from one view may be left over in the other. */
-  function wipe() { hideWhy(); desk?.stop(); desk = null; items = []; mails = []; current = null; spot = null; drafts = {}; pageCat = ""; $("reqForm").reset(); reqPics.clear(); for (const k in shotCache) delete shotCache[k]; accountFor = bizFor = ""; bizDiffs = []; clearTimeout(bizTimer); clearTimeout(askTimer); agreement = null; $("openList").replaceChildren(); $("doneList").replaceChildren(); }
+  function wipe() { hosting = null; siteNow = ""; $("hostForm").reset(); hideWhy(); desk?.stop(); desk = null; items = []; mails = []; current = null; spot = null; drafts = {}; pageCat = ""; $("reqForm").reset(); reqPics.clear(); for (const k in shotCache) delete shotCache[k]; accountFor = bizFor = ""; bizDiffs = []; clearTimeout(bizTimer); clearTimeout(askTimer); agreement = null; $("openList").replaceChildren(); $("doneList").replaceChildren(); }
   async function openAs(name) {
     acting = name; let ok = false; const kit = desk; try { ok = (await call({ action: "hello" })).ok; } catch {} if (!ok) { acting = ""; return false; }
     kit.stop(); wipe(); if (await open(session)) return true; leaveThem(); return true;
@@ -163,9 +163,9 @@
   async function leaveThem() { const who = acting; acting = ""; wipe(); document.body.classList.remove("asThem"); $("acting").hidden = true; try { if (await open(session)) { await desk.load(); show("person", true, who); } } catch { signedOut("Please sign in again."); } }
   $("actingLeave").onclick = leaveThem;
   // The same screens they see, but some buttons are the client's own word: they show under pink glass (portal.css has the same list) and do nothing. The backend refuses them too.
-  const THEIRS = "#agreeForm button.btn, #good, #noteBtn, #noteSend, #mailSend, #setupNext, #setupSkip, #setupForm button, #meOut, #meDelete, #signOut, #meList .side, #ask button";
+  const THEIRS = "#agreeForm button.btn, #good, #noteBtn, #noteSend, #mailSend, #setupNext, #setupSkip, #setupForm button, #meOut, #meDelete, #signOut, #meList .side, #ask button, #hostSend, #hostHelp";
   const WHY = [["#agreeForm button.btn", "Only they can sign. A signature has to be their own."], ["#good", "Only they can approve the work."], ["#noteBtn, #noteSend", "A note here would be in their name. To write as yourself, press Leave, then Messages."], ["#mailSend", "This would be sent in their name. To write as yourself, press Leave, then Messages."],
-    ["#setupNext, #setupSkip, #setupForm button", "Only they can answer this. You can connect their website in Admin View."], ["#meOut", "This would sign them out everywhere."], ["#meDelete", "Only they can delete their own account here. To remove a client yourself, press Leave, then Remove this client."], ["#signOut", "This is their sign out. Press Leave to go back to Admin View."], ["#meList .side", "Connecting this needs their own login."], ["#ask button", "Only they can do this sign-in step."]];
+    ["#setupNext, #setupSkip, #setupForm button", "Only they can answer this. You can connect their website in Admin View."], ["#meOut", "This would sign them out everywhere."], ["#meDelete", "Only they can delete their own account here. To remove a client yourself, press Leave, then Remove this client."], ["#signOut", "This is their sign out. Press Leave to go back to Admin View."], ["#meList .side", "Connecting this needs their own login."], ["#ask button", "Only they can do this sign-in step."], ["#hostSend", "Only they can give their hosting login. It is locked in their own browser."], ["#hostHelp", "This would start a message in their name."]];
   let whyFor = null;
   const hideWhy = () => { clearTimeout(actingTimer); whyFor?.removeAttribute("aria-describedby"); whyFor = null; $("why").hidden = true; };
   function showWhy(b) { // above the button, or below it when there is no room
@@ -173,14 +173,14 @@
     const top = r.top - w.offsetHeight - 16, room = top > $("acting").getBoundingClientRect().bottom, mid = r.left + r.width / 2, left = Math.max(12, Math.min(mid - w.offsetWidth / 2, document.documentElement.clientWidth - w.offsetWidth - 12));
     w.classList.toggle("under", !room); w.style.top = (room ? top : r.bottom + 16) + "px"; w.style.left = left + "px"; w.style.setProperty("--tip", mid - left + "px"); }
   const theirs = e => acting && e.target.closest?.(THEIRS);
-  const onlyThem = e => { const form = e.type === "submit" && acting && e.target.matches("#agreeForm, #noteForm, #mailForm, #setupForm"), b = form ? [...e.target.querySelectorAll("button")].find(x => x.matches(THEIRS) && x.offsetParent) : theirs(e); if (!form && !b) return;
+  const onlyThem = e => { const form = e.type === "submit" && acting && e.target.matches("#agreeForm, #noteForm, #mailForm, #setupForm, #hostForm"), b = form ? [...e.target.querySelectorAll("button")].find(x => x.matches(THEIRS) && x.offsetParent) : theirs(e); if (!form && !b) return;
     e.preventDefault(); e.stopImmediatePropagation(); if (b) { showWhy(b); actingTimer = setTimeout(hideWhy, 5000); } };
   for (const n of ["pointermove", "focusin"]) addEventListener(n, e => { const b = theirs(e); if (b && b !== whyFor && e.pointerType !== "touch") showWhy(b); });
   for (const n of ["pointerout", "focusout"]) addEventListener(n, e => { if (whyFor && e.pointerType !== "touch" && !whyFor.contains(e.relatedTarget)) hideWhy(); });
   addEventListener("scroll", hideWhy, { passive: true, capture: true }); addEventListener("keydown", e => { if (e.key === "Escape") hideWhy(); });
   addEventListener("click", onlyThem, true); addEventListener("submit", onlyThem, true);
 
-  /* their name at the top opens My account: who they are, their website and its services. No password is ever asked for. */
+  /* their name at the top opens My account: who they are, their website and its services. The only login ever asked for is their hosting, and it is locked in their browser. */
   function nameTop(t, plain) { $("site").textContent = t; $("site").hidden = !t; $("site").disabled = !!plain; $("site").setAttribute("aria-label", plain ? t : t + ", my account"); document.querySelector(".top").classList.toggle("named", !!t); }
   $("site").onclick = () => { if ($("account").hidden) show("account"); };
   let accountFor = "";
@@ -198,7 +198,7 @@
     try {
       const r = await call({ action: "account" }); if (!r.ok) throw 0; if (key !== session) return;
       if (accountFor !== key || !$("meForm").contains(document.activeElement)) { $("meName").value = r.name; $("mePhone").value = r.phone; $("meHealth").checked = !!r.health; healthNote(); } accountFor = key; $("meSave").disabled = false;
-      $("meEmails").textContent = r.emails.join(", "); if (r.emails.length > 1) $("meDeleteText").textContent += " It also removes it for everyone who signs in here: " + r.emails.join(", ") + "."; $("meSite").textContent = r.site ? r.site.replace(/^https?:\/\//, "") : setup.site ? setup.site + " (being connected)" : "Not set up yet"; $("meSetup").hidden = !!r.site;
+      $("meEmails").textContent = r.emails.join(", "); if (r.emails.length > 1) $("meDeleteText").textContent += " It also removes it for everyone who signs in here: " + r.emails.join(", ") + "."; $("meSite").textContent = r.site ? r.site.replace(/^https?:\/\//, "") : setup.site ? setup.site + " (being connected)" : "Not set up yet"; $("meSetup").hidden = !!r.site; hosting = r.hosting || null; $("meHost").hidden = $("meHostText").hidden = !hosting; if (hosting) { $("meHostText").textContent = { login: "Your hosting is not connected yet.", wrong: "Your hosting login needs another look.", checking: "I'm checking your hosting login.", connected: "Your hosting is connected." }[hosting.state]; $("meHost").textContent = hosting.state === "connected" ? "Change my hosting login" : hosting.state === "checking" ? "See how it's going" : "Connect my hosting"; } drawSetupBtn();
       const have = Object.keys(r.business.saved).length; $("meBizText").textContent = have ? r.business.saved.name || "Your details are saved." : "Phone, hours, services and more, so your website stays right.";
       $("meAgree").hidden = !r.signed; if (r.signed) $("meSigned").textContent = `Signed by ${r.signed.name} on ${day(r.signed.at)}`;
       $("meServices").hidden = !r.site; $("wantKnown").replaceChildren(...(r.known || []).map(x => new Option(x)));
@@ -302,8 +302,8 @@
   $("agreeAsk").onclick = () => show("mail"); $("meRead").onclick = () => show("agree");
 
   /* first visit: which website is theirs? One question at a time, and always skippable. */
-  let setup = "", setupAt = "site";
-  function drawSetupBtn() { $("setupBtn").hidden = agreed && !setup; $("setupBtn").textContent = !agreed ? "Read and sign the agreement" : setup === "ask" ? "Set up my website" : setup.none ? "Add my website" : "My website: being connected"; }
+  let setup = "", setupAt = "site", hosting = null;
+  function drawSetupBtn() { $("setupBtn").hidden = agreed && !setup; $("setupBtn").textContent = !agreed ? "Read and sign the agreement" : setup === "ask" ? "Set up my website" : setup.none ? "Add my website" : "My website: being connected"; $("hostBtn").hidden = !agreed || !["login", "wrong"].includes(hosting?.state); }
   $("setupBtn").onclick = () => show("setup");
   function setupStep(at) {
     setupAt = at; const said = setup.site || "", W = {
@@ -332,6 +332,25 @@
     const site = $("setupSite").value.trim(), bad = unsafe(site);
     if (site.replace(/[^a-z0-9]/gi, "").length < 3 || bad) { $("setupMsg").textContent = bad || "Please type its name or address."; return $("setupSite").focus(); }
     tellSite({ site });
+  });
+
+  /* the login for the place that hosts their website. It is locked here, with the publisher's public key, and only the locked text is sent. */
+  function drawHost() {
+    const s = hosting?.state; $("hostText").textContent = s === "checking" ? "Got it, thank you! I'm checking that it works. That takes about an hour, and I'll email you." : s === "connected" ? "Your hosting is connected. Type the login again only if you changed it." : s === "wrong" ? hosting.note : "I need this once, to put the changes you approve on your website. Your hosting company calls it an FTP login.";
+    $("hostFields").hidden = $("hostSend").hidden = $("hostHelp").hidden = s === "checking"; $("hostMsg").textContent = ""; $("hostPass").value = "";
+  }
+  async function lockLogin(o) {
+    const raw = Uint8Array.from(atob(cfg.hostingKey), c => c.charCodeAt(0)), text = new TextEncoder().encode(JSON.stringify(o)); if (text.length > 446) throw "long";
+    const key = await crypto.subtle.importKey("spki", raw, { name: "RSA-OAEP", hash: "SHA-256" }, false, ["encrypt"]), out = new Uint8Array(await crypto.subtle.encrypt({ name: "RSA-OAEP" }, key, text)); return btoa(String.fromCharCode(...out));
+  }
+  $("hostBtn").onclick = $("meHost").onclick = () => show("host"); $("hostHelp").onclick = () => { show("mail"); if (!$("mailText").value) $("mailText").value = "I need help finding my FTP login."; };
+  $("hostForm").addEventListener("submit", async e => {
+    e.preventDefault(); const host = $("hostServer").value.trim(), user = $("hostUser").value.trim(), pass = $("hostPass").value, m = $("hostMsg"); if ($("hostSend").hidden) return;
+    const empty = [["hostServer", host], ["hostUser", user], ["hostPass", pass]].find(x => !x[1]); if (empty) { m.textContent = "Please fill in all three."; return $(empty[0]).focus(); }
+    $("hostSend").disabled = true; m.textContent = "";
+    try { const sealed = await lockLogin({ site: siteNow.replace(/^https?:\/\//, ""), host, user, pass }), r = await call({ action: "hosting", sealed }); if (!r.ok) throw r.error; hosting = { state: r.state, note: "" }; $("hostForm").reset(); drawSetupBtn(); drawHost(); $("hostTitle").focus(); }
+    catch (x) { m.textContent = x === "busy" ? "That's a lot of tries. Please send me a message instead." : x === "long" ? "That is longer than I can take. Please send me a message." : "That didn't go through. Please try again in a minute."; }
+    $("hostSend").disabled = false;
   });
 
   /* paw prints */
