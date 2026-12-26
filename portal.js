@@ -31,6 +31,7 @@
     if (b.action === "fill") { demo.look = "Looking"; setTimeout(() => { demo.look = "Ready"; }, 5000); return { ok: true }; }
     if (b.action === "business") { demo.biz = b.data; demo.look = ""; return { ok: true, differs: [] }; }
     if (b.action === "profile" || b.action === "signoutall") return { ok: true };
+    if (b.action === "look") return { ok: true, added: [] };
     if (b.action === "want") return { ok: true, state: "asked" };
     if (b.action === "access") return { ok: true, state: "waiting" };
     if (b.action === "setup") return { ok: true, state: b.none ? "none" : b.host ? "waiting" : "host" };
@@ -153,7 +154,7 @@
     history.replaceState({ name: r.dev ? "desk" : "home" }, "");
     if (r.dev) { desk = deskKit = deskKit || window.PortalDesk({ openAs, $, el, call, show, trail, talk, uploader, state, showPics, livePage, drawMail }); show("desk", false); desk.load(); return true; }
     desk = null; views = r.views || {}; siteNow = r.site || ""; pages = r.pages; pageCat = "";
-    restoreDrafts(); setup = r.setup || ""; hosting = r.hosting || null; agreed = r.agreed !== false; drawSetupBtn(); show("home", false); loadList(); if (!agreed) show("agree"); else if (setup === "ask") show("setup");
+    restoreDrafts(); setup = r.setup || ""; hosting = r.hosting || null; waits = r.waits === true; agreed = r.agreed !== false; drawSetupBtn(); show("home", false); loadList(); if (!agreed) show("agree"); else if (setup === "ask") show("setup");
     return true;
   }
   /* the developer opens a client's portal, and leaves it again. Nothing from one view may be left over in the other. */
@@ -194,7 +195,7 @@
     if (ok) { wipe(); signedOut("Your account is deleted."); } else if (session) $("meDeleteMsg").textContent = "That didn't go through. Please try again in a minute.";
   };
   async function loadAccount() {
-    $("meDeleteBox").hidden = true; $("meDelete").setAttribute("aria-expanded", false); $("meDeleteText").textContent = "This removes your requests, messages, pictures and signed agreement from the portal, for good. Business details stay if someone else uses the same website. Copies may stay in my email. To come back, you may need a new invitation. Your website stays online.";
+    $("meDeleteBox").hidden = true; $("meDelete").setAttribute("aria-expanded", false); $("meDeleteText").textContent = "This removes your requests, messages, pictures and signed agreement from the portal, for good. Business details stay if someone else uses the same website. Copies may stay in my email. You can sign up again any time. Your website stays online.";
     $("meMsg").textContent = $("svcMsg").textContent = ""; if (accountFor !== session) { wantShut(false); $("wantName").value = $("wantWhy").value = $("meName").value = $("mePhone").value = $("meEmails").textContent = $("meSite").textContent = ""; $("meServices").hidden = $("meAgree").hidden = true; }
     const key = session; if (accountFor !== key) $("meSave").disabled = true; // a blank form must never replace what is saved
     try {
@@ -215,12 +216,18 @@
     try { const r = await call({ action: "access", service }); if (!r.ok) throw r.error; if (r.state === "steps") return goHome(); await loadAccount(); $("svcMsg").className = "msg soft"; $("svcMsg").textContent = `Thank you! I'll ask ${service} for access. Then they'll email you, and you just say yes.`; }
     catch (e) { $("svcMsg").textContent = e === "busy" ? "That's enough for today. Please try again tomorrow." : "That didn't go through. Please try again in a minute."; b.disabled = false; }
   }
+  const HOST_FIRST = "Please connect your hosting first. That shows me the website is yours.";
+  const lookAround = async () => { try { return await call({ action: "look" }); } catch { return {}; } };
+  $("lookBtn").onclick = async () => {
+    const m = $("svcMsg"); $("lookBtn").disabled = true; m.className = "msg soft"; m.textContent = "Reading your website\u2026"; const r = await lookAround(); if (r.added?.length) await loadAccount();
+    m.textContent = !r.ok ? r.error === "busy" ? "That's enough for today. Please try again tomorrow." : "I couldn't open your website. Please try again in a minute." : r.added.length ? "I found " + r.added.join(", ") + "." : "Nothing new. Your list is complete, as far as I can see."; m.className = "msg soft"; $("lookBtn").disabled = false;
+  };
   const wantShut = on => { $("wantForm").hidden = !on; $("wantOpen").setAttribute("aria-expanded", !!on); };
   $("wantOpen").onclick = () => { wantShut($("wantForm").hidden); if (!$("wantForm").hidden) $("wantName").focus(); };
   $("wantForm").addEventListener("submit", async e => {
     e.preventDefault(); const m = $("svcMsg"); m.className = "msg"; const service = $("wantName").value.trim(), why = $("wantWhy").value.trim(), bad = unsafe(service + " " + why); if (service.length < 2) { m.textContent = "Type its name first."; return $("wantName").focus(); } if (bad) return void (m.textContent = bad);
     $("wantSend").disabled = true; m.textContent = ""; let t = "That didn't go through. Please try again in a minute.";
-    try { const r = await call({ action: "want", service, why }); if (r.ok) { m.className = "msg soft"; $("wantName").value = $("wantWhy").value = ""; wantShut(false); await loadAccount(); t = { added: r.own ? "Added. Nothing to connect: you keep signing in to this one yourself. I'll ask if I need you to do something there." : "Added to your list.", have: "That one is already on your list.", asked: "Got it. I'll find out how to connect it and email you when it's ready." }[r.state]; } else if (r.error === "busy") t = "That's enough for now. Please try again tomorrow."; else if (r.error === "missing") t = "Please check the name."; else if (r.error === "private") t = "Please leave private details out."; } catch {}
+    try { const r = await call({ action: "want", service, why }); if (r.ok) { m.className = "msg soft"; $("wantName").value = $("wantWhy").value = ""; wantShut(false); await loadAccount(); t = { added: r.own ? "Added. Nothing to connect: you keep signing in to this one yourself. I'll ask if I need you to do something there." : "Added to your list.", have: "That one is already on your list.", asked: "Got it. I'll find out how to connect it and email you when it's ready." }[r.state]; } else if (r.error === "busy") t = "That's enough for now. Please try again tomorrow."; else if (r.error === "hosting") t = HOST_FIRST; else if (r.error === "missing") t = "Please check the name."; else if (r.error === "private") t = "Please leave private details out."; } catch {}
     m.textContent = t; $("wantSend").disabled = false;
   });
   $("meForm").addEventListener("submit", async e => {
@@ -256,7 +263,7 @@
   $("bizFill").onclick = async () => {
     const m = $("bizMsg"); m.className = "msg"; m.textContent = ""; $("bizFill").disabled = true;
     try { const r = await call({ action: "fill" }); if (!r.ok) throw r.error; bizShown = ""; await loadBiz(); }
-    catch (e) { m.textContent = e === "busy" ? "That's enough tries for today. You can type it in." : "That didn't start. Please try again, or type it in."; $("bizFill").disabled = false; }
+    catch (e) { m.textContent = e === "hosting" ? HOST_FIRST : e === "busy" ? "That's enough tries for today. You can type it in." : "That didn't start. Please try again, or type it in."; $("bizFill").disabled = false; }
   };
   $("bizForm").addEventListener("submit", async e => {
     e.preventDefault(); const data = bizNow(), m = $("bizMsg"), odd = Object.keys(data).find(k => unsafe(data[k])); m.className = "msg"; m.textContent = odd ? unsafe(data[odd]) : ""; if (odd) return $("biz-" + odd).focus();
@@ -304,13 +311,13 @@
   $("agreeAsk").onclick = () => show("mail"); $("meRead").onclick = () => show("agree");
 
   /* first visit: which website is theirs? One question at a time, and always skippable. */
-  let setup = "", setupAt = "site", hosting = null;
+  let setup = "", setupAt = "site", hosting = null, waits = false; // waits: their requests start once their hosting is connected
   function drawSetupBtn() { $("setupBtn").hidden = agreed && !setup; $("setupBtn").textContent = !agreed ? "Read and sign the agreement" : setup === "ask" ? "Set up my website" : setup.none ? "Add my website" : "My website: being connected"; $("hostBtn").hidden = !agreed || !["login", "wrong"].includes(hosting?.state); }
   $("setupBtn").onclick = () => show("setup");
   function setupStep(at) {
     setupAt = at; const said = setup.site || "", W = {
-      site: ["What's your website?", "Its name is fine if you don't know the address.", "Next", "Not now"], host: ["Who is it with?", "Where you log in to change it or pay for it.", "", "I'm not sure"],
-      connected: ["You're all set!", "Your website is connected.", "Open my portal", ""], waiting: ["Got it, thank you!", "I'll connect your website and email you. You can send requests now.", "Open my portal", ""], none: ["That's fine!", "You can add it any time. Requests and messages work now.", "Open my portal", ""] }[at];
+      site: ["What's your website?", "Its address works best, like example.com.", "Next", "Not now"], host: ["Who is it with?", "Where you log in to change it or pay for it.", "", "I'm not sure"],
+      connected: ["Found it!", "Your website is in your portal.", "Next", ""], waiting: ["Got it, thank you!", "I'll connect your website and email you. You can send requests now.", "Open my portal", ""], none: ["That's fine!", "You can add it any time. Requests and messages work now.", "Open my portal", ""] }[at];
     $("setupTitle").textContent = W[0]; $("setupText").textContent = W[1]; $("setupNext").textContent = W[2]; $("setupNext").hidden = !W[2]; $("setupSkip").textContent = W[3]; $("setupSkip").hidden = !W[3];
     $("setupSite").hidden = $("setupNew").hidden = at !== "site"; if (at === "site") $("setupSite").value = said; $("setupHosts").hidden = at !== "host"; $("setupMsg").textContent = "";
     if (!$("setup").hidden) $("setupTitle").focus({ preventScroll: true });
@@ -322,7 +329,7 @@
       const r = await call({ action: "setup", ...body });
       if (r.error === "busy") $("setupMsg").textContent = "That's a lot of tries. Please send me a message instead.";
       else if (!r.ok) throw 0;
-      else { setup = r.state === "connected" ? "" : body.none ? { none: true } : { site: body.site }; drawSetupBtn(); setupStep(r.state); }
+      else { setup = r.state === "connected" ? "" : body.none ? { none: true } : { site: body.site }; drawSetupBtn(); setupStep(r.state); if (r.state === "connected") { $("setupText").textContent = "I'm looking at what it uses\u2026"; const l = await lookAround(); $("setupText").textContent = "Your website is in your portal." + (l.added?.length ? ` It uses ${l.added.join(", ")}. You'll find those under My account.` : ""); } }
     } catch { $("setupMsg").textContent = "That didn't go through. Please try again in a minute."; }
     setupBusy = false; $("setupNext").disabled = false;
   }
@@ -330,7 +337,7 @@
   $("setupSkip").onclick = () => setupAt === "host" ? tellSite({ site: setup.site, host: "Not sure" }) : setup.site ? goHome() : tellSite({ none: true }); // "Not now" never wipes a website they already told me about
   $("setupForm").addEventListener("submit", async e => {
     e.preventDefault(); if (setupAt === "host") return;
-    if (setupAt !== "site") { $("setupNext").disabled = true; try { await open(session); } catch { goHome(); } $("setupNext").disabled = false; return; } // asks again, so their pages show up
+    if (setupAt !== "site") { $("setupNext").disabled = true; try { await open(session); if (hosting?.state === "login") show("host"); } catch { goHome(); } $("setupNext").disabled = false; return; } // asks again, so their pages show up
     const site = $("setupSite").value.trim(), bad = unsafe(site);
     if (site.replace(/[^a-z0-9]/gi, "").length < 3 || bad) { $("setupMsg").textContent = bad || "Please type its name or address."; return $("setupSite").focus(); }
     tellSite({ site });
@@ -338,7 +345,7 @@
 
   /* the login for the place that hosts their website. It is locked here, with the publisher's public key, and only the locked text is sent. */
   function drawHost() {
-    const s = hosting?.state; $("hostText").textContent = s === "checking" ? "Got it, thank you! I'm checking that it works. That takes about an hour, and I'll email you." : s === "connected" ? "Your hosting is connected. Type the login again only if you changed it." : s === "wrong" ? hosting.note : "I need this once, to put the changes you approve on your website. Your hosting company calls it an FTP login.";
+    const s = hosting?.state; $("hostText").textContent = s === "checking" ? "Got it, thank you! I'm checking that it works. That takes about an hour, and I'll email you." : s === "connected" ? "Your hosting is connected. Type the login again only if you changed it." : s === "wrong" ? hosting.note : "I need this once. It shows the website is yours, and lets me put the changes you approve on it. Your hosting company calls it an FTP login.";
     $("hostFields").hidden = $("hostSend").hidden = $("hostHelp").hidden = s === "checking"; $("hostMsg").textContent = ""; $("hostPass").value = "";
   }
   async function lockLogin(o) {
@@ -646,7 +653,7 @@
       if (r.error === "busy") { $("formMsg").textContent = "That's today's limit of requests. Your words are saved here, so please send this one tomorrow. If it can't wait, send me a message."; b.disabled = false; b.textContent = "Send it"; return; }
       if (!r.ok) throw new Error(r.error);
       requestToken = ""; spot = null; $("reqForm").reset(); reqPics.clear(); keepDraft(); delete drafts[cat]; pageCat = "";
-      $("sentTrail").replaceChildren(trail(0, true)); history.replaceState({ name: "home" }, ""); show("sent", false); $("back").hidden = false; loadList();
+      $("sentText").textContent = waits && hosting ? "It starts as soon as your hosting is connected." : "Your request is on its way."; $("sentTrail").replaceChildren(trail(0, true)); history.replaceState({ name: "home" }, ""); show("sent", false); $("back").hidden = false; loadList();
     } catch { $("formMsg").textContent = "That didn't go through. Nothing you typed was lost. Please try again in a minute."; }
     b.disabled = false; b.textContent = "Send it";
   });
@@ -671,7 +678,6 @@
       else throw 0;
     } catch { $("gateMsg").textContent = "Couldn't sign in. Please try again, or use the email code."; }
   }
-  $("byInvite").hidden = !!cfg.invites;
   let googleReady = false;
   function drawGoogle() {
     if (googleReady || !(DEMO || cfg.googleClientId)) return; googleReady = true;
