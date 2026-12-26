@@ -155,7 +155,7 @@
     return true;
   }
   /* the developer opens a client's portal, and leaves it again. Nothing from one view may be left over in the other. */
-  function wipe() { hosting = null; siteNow = ""; $("hostForm").reset(); hideWhy(); desk?.stop(); desk = null; items = []; mails = []; current = null; spot = null; drafts = {}; pageCat = ""; $("reqForm").reset(); reqPics.clear(); for (const k in shotCache) delete shotCache[k]; accountFor = bizFor = ""; bizDiffs = []; clearTimeout(bizTimer); clearTimeout(askTimer); agreement = null; $("openList").replaceChildren(); $("doneList").replaceChildren(); }
+  function wipe() { hosting = null; siteNow = ""; $("hostForm").reset(); $("agreeForm").reset(); hideWhy(); desk?.stop(); desk = null; items = []; mails = []; current = null; spot = null; drafts = {}; pageCat = ""; $("reqForm").reset(); reqPics.clear(); for (const k in shotCache) delete shotCache[k]; accountFor = bizFor = ""; bizDiffs = []; clearTimeout(bizTimer); clearTimeout(askTimer); agreement = null; $("openList").replaceChildren(); $("doneList").replaceChildren(); }
   async function openAs(name) {
     acting = name; let ok = false; const kit = desk; try { ok = (await call({ action: "hello" })).ok; } catch {} if (!ok) { acting = ""; return false; }
     kit.stop(); wipe(); if (await open(session)) return true; leaveThem(); return true;
@@ -282,7 +282,7 @@
     try {
       const r = await call({ action: "agreement" }); if (!r.ok) throw 0; if (key !== session) return; agreement = r;
       $("agreeBox").replaceChildren(...r.sections.flatMap(([h, ps], i) => [el("h2", "", `${i + 1}. ${h}`), ...ps.map(x => el("p", "", x))])); $("agreeBox").scrollTop = 0;
-      if (r.signed) $("agreeText").textContent = `Signed by ${r.signed.name} on ${day(r.signed.at)}.`; else $("agreeForm").hidden = false;
+      if (r.signed) $("agreeText").textContent = `Signed by ${r.signed.name} on ${day(r.signed.at)}.`; else { if (r.last?.again) $("agreeText").textContent = "I updated the wording since you signed. Please read it and sign again."; if (!$("agreeFor").value) $("agreeFor").value = r.last?.business || ""; $("agreeForm").hidden = false; }
     } catch { $("agreeBox").replaceChildren(el("p", "", "Couldn't load the agreement. Please try again in a minute.")); }
   }
   $("agreeForm").addEventListener("submit", async e => {
