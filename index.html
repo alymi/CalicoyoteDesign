@@ -15,7 +15,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Calicoyote">
 <link rel="preload" href="fonts/almendra-bold.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="portal.css?v=34">
+<link rel="stylesheet" href="portal.css?v=35">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -38,7 +38,7 @@
       <input id="email" type="email" autocomplete="email" autocapitalize="off" spellcheck="false"></div>
       <div id="askPin" hidden><label for="otp">Type the 6-digit code from your email</label>
       <input id="otp" class="pinbox" inputmode="numeric" autocomplete="one-time-code" maxlength="7"></div>
-      <small id="pinHelp" hidden>Nothing after a minute? Check your spam folder, and that the address is right. If it still doesn't come, try again later today.</small>
+      <small id="pinHelp" hidden>Nothing after a minute? Check your spam folder, and that this is the address you gave me. Only invited addresses get a code.</small>
       <p id="gateMsg" class="msg" role="alert"></p>
       <button id="gateBtn" class="btn">Email me a code</button>
       <button type="button" id="gateBack" class="link" hidden>Use a different email or get a new code</button>
@@ -93,11 +93,11 @@
     <img class="coyote" src="img/hello.webp" alt="" width="1000" height="527">
     <form id="setupForm" class="panel mid" novalidate>
       <h1 id="setupTitle" tabindex="-1"></h1><p id="setupText"></p>
-      <input id="setupSite" type="text" inputmode="url" autocomplete="url" autocapitalize="off" spellcheck="false" maxlength="150" placeholder="Its name or address" aria-labelledby="setupTitle">
+      <input id="setupSite" type="text" inputmode="url" autocomplete="url" autocapitalize="off" spellcheck="false" maxlength="150" placeholder="example.com" aria-labelledby="setupTitle">
       <div id="setupHosts" class="hosts" hidden></div>
       <p id="setupMsg" class="msg" role="alert"></p>
       <button id="setupNext" class="btn"></button>
-      <button type="button" id="setupNew" class="btn lite soon" disabled>Make me a new website<b>Coming soon</b></button>
+      <button type="button" id="setupNew" class="btn lite soon" disabled>Make me a new website <b>Coming soon</b></button>
       <button type="button" id="setupSkip" class="link"></button>
     </form>
   </section>
@@ -109,7 +109,7 @@
       <label for="meName">Name</label><input id="meName" maxlength="80" autocomplete="name">
       <label for="mePhone">Phone</label><input id="mePhone" type="tel" maxlength="30" autocomplete="tel">
       <label class="tick" for="meHealth"><input id="meHealth" type="checkbox"> My website needs to follow HIPAA rules</label>
-      <p id="meHealthNote" class="soft" hidden>I'll follow them when I work on your website. Please leave patient details out of your requests.</p>
+      <p id="meHealthNote" class="soft" hidden>Press Save to tell me. I'll follow them when I work on your website. Please leave patient details out of your requests.</p>
       <p class="label">I sign in with</p><p id="meEmails"></p>
       <button id="meSave" class="btn lite" disabled>Save</button><p id="meMsg" class="msg soft" role="status"></p>
     </form>
@@ -126,9 +126,9 @@
 
   <section id="biz" hidden>
     <h1 id="bizTitle" class="page" tabindex="-1">My business</h1>
-    <div id="bizFillBox" class="panel"><p id="bizFillText">I can read your website and fill this in. You check it before anything is saved.</p><button type="button" id="bizFill" class="btn">Fill this in for me</button></div>
+    <div id="bizFillBox" class="panel"><p id="bizFillText" role="status">I can read your website and fill this in. You check it before anything is saved.</p><button type="button" id="bizFill" class="btn">Fill this in for me</button></div>
     <form id="bizForm" class="panel" novalidate>
-      <p class="soft">Only what the public may see. Leave anything blank.</p>
+      <p class="soft">Only what the public may see. You can leave any of it blank.</p>
       <label class="label" for="biz-name">Business name <span id="new-name" class="new" hidden>New</span></label><input type="text" id="biz-name" maxlength="100"><div id="say-name" class="says" hidden></div>
       <label class="label" for="biz-about">What you do <span id="new-about" class="new" hidden>New</span></label><textarea id="biz-about" rows="3" maxlength="600" placeholder="A sentence or two"></textarea><div id="say-about" class="says" hidden></div>
       <label class="label" for="biz-phone">Phone <span id="new-phone" class="new" hidden>New</span></label><input type="text" id="biz-phone" maxlength="40"><div id="say-phone" class="says" hidden></div>
@@ -183,7 +183,8 @@
       <div id="tabs" class="tabs" role="group" aria-label="What to show"></div>
       <div id="pane" class="pane"></div>
     </div>
-    <button id="good" class="btn" hidden>Looks good</button>
+    <button id="good" class="btn" hidden>Looks good</button><p id="goodNote" class="fine" hidden>This tells me I can put it on your website.</p>
+    <button id="again" class="btn lite" hidden>Something's not right</button>
     <button id="noteBtn" class="btn lite" hidden></button>
     <form id="noteForm" class="panel ask" hidden novalidate>
       <label for="note" id="noteLabel"></label>
@@ -227,7 +228,7 @@
       <button id="askSend" class="btn">Email them</button><p id="askFormMsg" class="msg" role="alert"></p>
     </form>
     <!-- closed for now: nobody new is invited. desk.js opens it when config.js says invites: true -->
-    <button type="button" id="shareOpen" class="btn lite soon" aria-expanded="false" aria-controls="share" disabled>Welcome someone new<b>Closed for now</b></button>
+    <button type="button" id="shareOpen" class="btn lite soon" aria-expanded="false" aria-controls="share" disabled>Welcome someone new <b>Closed for now</b></button>
     <div id="share" class="panel share" hidden></div>
     <button id="deskOut" class="link quiet">Sign out</button>
   </section>
@@ -289,8 +290,8 @@
       <div><h2>Keep this on your phone</h2><p id="installHow"></p><button id="installBtn" class="btn small" hidden>Install app</button></div>
     </div>
 </main>
-<script src="config.js?v=34"></script>
-<script src="desk.js?v=34"></script>
-<script src="portal.js?v=34"></script>
+<script src="config.js?v=35"></script>
+<script src="desk.js?v=35"></script>
+<script src="portal.js?v=35"></script>
 </body>
 </html>
