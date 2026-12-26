@@ -1,0 +1,9 @@
+{
+  "client_id": "https://alymi.github.io/CalicoyoteDesign/godaddy-app.json",
+  "client_name": "Calicoyote Design",
+  "client_uri": "https://alymi.github.io/CalicoyoteDesign/",
+  "redirect_uris": ["https://alymi.github.io/CalicoyoteDesign/"],
+  "grant_types": ["authorization_code", "refresh_token"],
+  "response_types": ["code"],
+  "token_endpoint_auth_method": "none"
+}
