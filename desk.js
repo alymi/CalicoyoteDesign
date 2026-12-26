@@ -1,5 +1,5 @@
 /* The studio screen: the developer's side of the portal. It opens only when the backend says the signed-in address is the developer's. */
-window.PortalDesk = ({ openAs, $, el, call, show, trail, talk, uploader, state, showPics, livePage, drawMail }) => {
+window.PortalDesk = ({ openAs, lockLogin, $, el, call, show, trail, talk, uploader, state, showPics, livePage, drawMail }) => {
   const SAY = { "Received": "New", "In progress": "In progress", "Needs your answer": "Waiting for an answer", "Ready for your review": "Waiting for a yes", "Approved": "Approved: goes live within the hour", "Done": "Finished" };
   const link = (t, u) => { const a = el("a", "", t); a.href = u; a.target = "_blank"; a.rel = "noopener noreferrer"; return a; };
   const bare = u => u.replace(/^https?:\/\//, "");
@@ -57,7 +57,7 @@ window.PortalDesk = ({ openAs, $, el, call, show, trail, talk, uploader, state, 
   const FIX = { agent: ["Ask an agent", "An agent will work on it and send it to the client to look at."], idle: ["Ask an agent", "It is marked in progress, but nobody is working on it. Ignore this if you are doing it yourself."], redo: ["Ask an agent to redo it", "An agent will make the change again. The client approves the new one."], pages: ["Fix it", "This copies the page list from the website's entry."], unlink: ["Unlink it", "The sign-in step stays. Only the wrong link goes."],
     invite: ["Email the invitation", "Sends them the portal's address, how to sign in and the picture guide."], asknow: ["Ask for access", "First ask for access from your own login there. Then tell them here, so they know to say yes."],
     research: ["Ask an agent", "An agent finds out how it is connected. You check that before any client sees it."], newservice: ["Add it for everyone", "An agent found this. Open the page and check it is the real one. Then every client can connect it."],
-     retry: ["Try again", "The next hourly run tries again."], quiet: ["See what happened", "It normally runs every hour. This page shows the last runs. Press Run workflow there to start it again."],
+     hosting: ["Open their page", "Get into their hosting, make a file (FTP) login for the website's folder, and add it on their page."], retry: ["Try again", "The next hourly run tries again."], quiet: ["See what happened", "It normally runs every hour. This page shows the last runs. Press Run workflow there to start it again."],
     person: ["Open their page", "Change this in the Sheet: agents never rename people or move emails."], addsite: ["Add this website", "Add it to your list and they are linked again."], connect: ["Go to Connect a website", "Choose their website there. The request then starts by itself."], clear: ["Show me the button", "Nobody owns this any more. \"Clear what belongs to nobody\" deletes it for good, so it needs you."] };
   /* a website made with a builder: the publisher can't reach its pages */
   function setupCard(x, box) { const m = el("p", "msg"), away = el("button", "link", "Put it away"); m.setAttribute("role", "status"); away.type = "button"; away.onclick = () => fixIt(x, away, m); box.append(el("p", "", "The pages live inside " + x.builder + ". Make approved changes there, then press Mark finished on the request."), m, away); }
@@ -74,6 +74,7 @@ window.PortalDesk = ({ openAs, $, el, call, show, trail, talk, uploader, state, 
   }
   async function fixIt(x, go, m, no) {
     if (x.act === "person") return show("person", true, x.to);
+    if (x.act === "hosting") { const c = clients.find(c => bare(c.site || "") === x.to); return c ? show("person", true, c.name) : void (m.textContent = "Nobody is connected to that website."); }
     if (x.act === "quiet") return void window.open(x.link, "_blank", "noopener,noreferrer");
     if (x.act === "addsite") { show("web", true, ""); $("webUrl").value = $("webStart").value = x.to; return $("webName").focus(); }
     if (x.act === "asknow") { const [who, what] = x.to.split("|"); if ($("askForm").hidden) $("askOpen").click(); $("askWho").value = who; $("askWhat").value = what; return $("askWhy").focus(); }
@@ -161,6 +162,13 @@ window.PortalDesk = ({ openAs, $, el, call, show, trail, talk, uploader, state, 
     const also = clients.filter(x => c.site && x.site === c.site && x !== c).map(nameOf); $("personAlso").textContent = also.length ? "Also on this website: " + also.join(", ") : "";
     $("personRemoveMsg").textContent = ""; twice("personRemove", "Remove this client", "Tap again to delete them and everything of theirs for good", canRemove, "personRemoveMsg", () => ({ action: "remove", client: name }), "Client removed.", homeAgain);
     $("personJobsBox").hidden = !mine.length; $("personJobs").replaceChildren(...mine.map(i => { const li = el("li"), b = el("button"), d = el("div"); d.append(el("b", "", i.title), el("small", "", i.id + " \u00b7 " + (SAY[i.status] || i.status))); b.append(d); b.onclick = () => show("job", true, i.id); li.append(b); return li; }));
+    $("personHost").hidden = !c.site; if ($("personHost").dataset.site !== c.site) { $("personHost").reset(); $("personHost").dataset.site = c.site || ""; $("personHostMsg").textContent = ""; }
+    $("personHost").onsubmit = async e => {
+      e.preventDefault(); const m = $("personHostMsg"), host = $("hostServer").value.trim(), user = $("hostUser").value.trim(), pass = $("hostPass").value; m.className = "msg"; if (!host || !user || !pass) return void (m.textContent = "Please fill in all three.");
+      $("personHostSend").disabled = true; m.textContent = "";
+      try { const r = await call({ action: "host", url: c.site, sealed: await lockLogin({ site: bare(c.site), host, user, pass }) }); if (!r.ok) throw 0; $("personHost").reset(); m.className = "msg soft"; m.textContent = "Saved. It is checked within the hour."; load(); } catch (x) { m.textContent = x === "long" ? "That is too long." : "That didn't go through. Please try again in a minute."; }
+      $("personHostSend").disabled = false;
+    };
     $("personServicesBox").hidden = !c.services?.length; $("personServices").replaceChildren(...(c.services || []).map(x => { const li = el("li"); li.style.padding = "10px 0"; li.append(el("b", "", x.name), el("small", "", x.what + " \u00b7 " + { connected: "Connected", waiting: "In progress", own: "They sign in themselves", connect: "Not connected" }[x.state])); return li; }));
     $("personBizBox").hidden = !biz.length; $("personBiz").replaceChildren(...biz.flatMap(([k, v]) => [el("dt", "", { name: "Name", about: "What they do", phone: "Phone", email: "Public email", address: "Address", hours: "Hours", services: "Services", team: "Team", social: "Social links" }[k] || k), el("dd", "", v)]));
     return true;
