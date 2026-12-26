@@ -165,9 +165,9 @@
   async function leaveThem() { const who = acting; acting = ""; wipe(); document.body.classList.remove("asThem"); $("acting").hidden = true; try { if (await open(session)) { await desk.load(); show("person", true, who); } } catch { signedOut("Please sign in again."); } }
   $("actingLeave").onclick = leaveThem;
   // The same screens they see, but some buttons are the client's own word: they show under pink glass (portal.css has the same list) and do nothing. The backend refuses them too.
-  const THEIRS = "#agreeForm button.btn, #good, #noteBtn, #noteSend, #mailSend, #setupNext, #setupSkip, #setupForm button, #meOut, #meDelete, #signOut, #meList .side, #ask button, #hostSend, #hostHelp";
   const WHY = [["#agreeForm button.btn", "Only they can sign. A signature has to be their own."], ["#good", "Only they can approve the work."], ["#noteBtn, #noteSend", "A note here would be in their name. To write as yourself, press Leave, then Messages."], ["#mailSend", "This would be sent in their name. To write as yourself, press Leave, then Messages."],
     ["#setupNext, #setupSkip, #setupForm button", "Only they can answer this. You can connect their website in Admin View."], ["#meOut", "This would sign them out everywhere."], ["#meDelete", "Only they can delete their own account here. To remove a client yourself, press Leave, then Remove this client."], ["#signOut", "This is their sign out. Press Leave to go back to Admin View."], ["#meList .side", "Connecting this needs their own login."], ["#ask button", "Only they can do this sign-in step."], ["#hostSend", "Only they can give their hosting login. It is locked in their own browser."], ["#hostHelp", "This would start a message in their name."]];
+  const THEIRS = WHY.map(x => x[0]).join(", ");
   let whyFor = null;
   const hideWhy = () => { clearTimeout(actingTimer); whyFor?.removeAttribute("aria-describedby"); whyFor = null; $("why").hidden = true; };
   function showWhy(b) { // above the button, or below it when there is no room
