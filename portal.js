@@ -18,29 +18,19 @@
     { id: "R-0002", date: "2026-12-22", title: "Bigger header picture", status: "In progress", details: "Make this picture taller, so the whole photo shows.", page: "Home", reply: "" },
     { id: "R-0004", date: "2026-12-21", title: "New headshot", status: "Needs your answer", details: "Please swap my photo.", page: "About", reply: "Should I change it on both pages, or only this one?" },
     { id: "R-0001", date: "2026-12-18", title: "New phone number", status: "Done", details: "Please update the phone number.", page: "Contact", reply: "" }] };
-  demo.asks = [{ id: "A-0001", service: "Google", why: "To update your business listing.", status: "Asked", how: "approve", steps: [], link: "" }];
   const demoCall = b => {
-    if (b.action === "answer") {
-      demo.asks[0].status = b.ready ? "Ready" : "Not now"; if (!b.ready) demo.asks = [];
-      else setTimeout(() => { demo.asks[0].status = "Done"; }, 7000); // pretend the sign-in finished
-      return { ok: true };
-    }
-    if (b.action === "account") return { ok: true, business: { saved: demo.biz || {}, canFill: true, look: demo.look || "", found: demo.look === "Ready" ? { name: "Your Website", phone: "(555) 010-0100", hours: "Monday to Friday, 9 to 5" } : {} }, signed: demo.signed || null, name: "", phone: "", emails: ["you@example.com"], you: "you@example.com", site: "https://example.com", services: [{ name: "GoDaddy", what: "Website hosting", state: "connected" }, { name: "Yelp", what: "Reviews", state: "connect" }, { name: "PayPal", what: "Payments", state: "own" }] };
+    if (b.action === "account") return { ok: true, business: { saved: demo.biz || {}, canFill: true, look: demo.look || "", found: demo.look === "Ready" ? { name: "Your Website", phone: "(555) 010-0100", hours: "Monday to Friday, 9 to 5" } : {} }, signed: demo.signed || null, name: "", phone: "", emails: ["you@example.com"], you: "you@example.com", site: "https://example.com" };
     if (b.action === "agreement") return { ok: true, print: "demo", signed: demo.signed || null, sections: [["How I use AI", ["This is a preview. The real wording shows once you sign in."]]] };
     if (b.action === "sign") { demo.signed = { name: b.name, at: new Date().toISOString() }; return { ok: true, signed: demo.signed }; }
     if (b.action === "fill") { demo.look = "Looking"; setTimeout(() => { demo.look = "Ready"; }, 5000); return { ok: true }; }
     if (b.action === "business") { demo.biz = b.data; demo.look = ""; return { ok: true, differs: [] }; }
     if (b.action === "profile" || b.action === "signoutall") return { ok: true };
-    if (b.action === "look") return { ok: true, added: [] };
-    if (b.action === "want") return { ok: true, state: "asked" };
-    if (b.action === "access") return { ok: true, state: "waiting" };
-    if (b.action === "setup") return { ok: true, state: b.none ? "none" : b.host ? "waiting" : "host" };
+    if (b.action === "setup") return { ok: true, state: b.none ? "none" : "waiting" };
     if (b.action === "start" || b.action === "signout") return { ok: true };
     if (b.action === "shots") return { ok: true, shots: demo.shots || {} };
-    if (b.action === "google") return { ok: true, session: "demo" };
     if (b.action === "verify") return b.pin === "000000" ? { ok: false, error: "pin" } : { ok: true, session: "demo" }; // any other code opens the preview
     if (b.action === "hello") return { ok: true, agreed: !!demo.signed, name: demo.name, site: demo.site, pages: demo.pages, views: demo.views };
-    if (b.action === "list") return { ok: true, items: demo.items, asks: demo.asks.map(x => ({ ...x })), messages: demo.mail.map(x => ({ ...x })) };
+    if (b.action === "list") return { ok: true, items: demo.items, messages: demo.mail.map(x => ({ ...x })) };
     if (b.action === "seen") { demo.mail.forEach(m => { m.seen = true; }); return { ok: true }; }
     if (b.action === "message") { demo.mail.push({ id: "M-000" + (demo.mail.length + 1), date: new Date().toISOString().slice(0, 16).replace("T", " "), us: false, text: b.text, seen: false }); return { ok: true }; } // copies, like a real reply
     if (b.action === "note") {
@@ -76,7 +66,7 @@
   const el = (t, c, x) => { const n = document.createElement(t); if (c) n.className = c; if (x) n.textContent = x; return n; };
 
   /* screens: the phone's own Back button works too */
-  const SCREENS = { home: "homeTitle", new: "newTitle", sent: "sentTitle", one: "oneTitle", agree: "agreeTitle", setup: "setupTitle", host: "hostTitle", account: "accountTitle", biz: "bizTitle", person: "personTitle", mail: "mailTitle", desk: "deskTitle", job: "jobTitle", web: "webTitle" }, main = () => desk ? "desk" : "home";
+  const SCREENS = { home: "homeTitle", new: "newTitle", sent: "sentTitle", one: "oneTitle", agree: "agreeTitle", setup: "setupTitle", account: "accountTitle", biz: "bizTitle", person: "personTitle", mail: "mailTitle", desk: "deskTitle", job: "jobTitle", web: "webTitle" }, main = () => desk ? "desk" : "home";
   function show(name, push = true, id = null) {
     if (desk ? !["desk", "job", "person", "mail", "web"].includes(name) : ["desk", "job", "person", "web"].includes(name)) name = main(); // an old Back step from the other view
     if (!agreed && ["new", "setup", "biz", "host"].includes(name)) name = "agree"; // nothing starts before they sign
@@ -92,7 +82,7 @@
     if (name === "web" && !desk?.web(id)) return show(main(), false);
     if (name === "biz") openBiz(); else clearTimeout(bizTimer);
     if (name === "new") { if (CATS[id]) useCat(id); drawPage(); }
-    if (name === "agree") loadAgreement(); if (name === "setup") setupStep("site"); $("hostPass").value = ""; if (name === "host") { hostPick = ""; drawHost(); } if (name === "account") loadAccount(); if (name === "home") openCats(false);
+    if (name === "agree") loadAgreement(); if (name === "setup") setupStep("site"); $("hostPass").value = ""; if (name === "account") loadAccount(); if (name === "home") openCats(false);
     scrollTo(0, 0); $(SCREENS[name]).focus({ preventScroll: true }); $("site").classList.toggle("away", name === "account"); const head = $(SCREENS[name]).textContent.trim(); document.title = cfg.studio + (head && name !== "home" ? ": " + head : "");
   }
   /* messages: one conversation; the client sees theirs, the studio opens one per client */
@@ -142,7 +132,7 @@
   const openCats = on => { $("cats").hidden = !on; $("newBtn").setAttribute("aria-expanded", on); };
   $("newBtn").onclick = () => agreed ? openCats($("cats").hidden) : show("agree");
   $("another").onclick = () => { goHome(); openCats(true); };
-  document.querySelectorAll("[data-cat]").forEach(b => { b.onclick = () => show("new", true, b.dataset.cat); });
+  document.querySelectorAll("[data-cat]").forEach(b => { b.onclick = () => show("new", true, b.dataset.cat); }); $("catAsk").onclick = () => show("mail");
 
   async function open(key) {
     session = key;
@@ -158,7 +148,7 @@
     return true;
   }
   /* the developer opens a client's portal, and leaves it again. Nothing from one view may be left over in the other. */
-  function wipe() { hosting = null; siteNow = ""; $("hostForm").reset(); $("agreeForm").reset(); hideWhy(); desk?.stop(); desk = null; items = []; mails = []; current = null; spot = null; drafts = {}; pageCat = ""; $("reqForm").reset(); reqPics.clear(); for (const k in shotCache) delete shotCache[k]; accountFor = bizFor = ""; bizDiffs = []; clearTimeout(bizTimer); clearTimeout(askTimer); agreement = null; $("openList").replaceChildren(); $("doneList").replaceChildren(); }
+  function wipe() { hosting = null; siteNow = ""; $("agreeForm").reset(); hideWhy(); desk?.stop(); desk = null; items = []; mails = []; current = null; spot = null; drafts = {}; pageCat = ""; $("reqForm").reset(); reqPics.clear(); for (const k in shotCache) delete shotCache[k]; accountFor = bizFor = ""; bizDiffs = []; clearTimeout(bizTimer); agreement = null; $("openList").replaceChildren(); $("doneList").replaceChildren(); }
   async function openAs(name) {
     acting = name; let ok = false; const kit = desk; try { ok = (await call({ action: "hello" })).ok; } catch {} if (!ok) { acting = ""; return false; }
     kit.stop(); wipe(); if (await open(session)) return true; leaveThem(); return true;
@@ -167,7 +157,7 @@
   $("actingLeave").onclick = leaveThem;
   // The same screens they see, but some buttons are the client's own word: they show under pink glass (portal.css has the same list) and do nothing. The backend refuses them too.
   const WHY = [["#agreeForm button.btn", "Only they can sign. A signature has to be their own."], ["#good", "Only they can approve the work."], ["#noteBtn, #noteSend", "A note here would be in their name. To write as yourself, press Leave, then Messages."], ["#mailSend", "This would be sent in their name. To write as yourself, press Leave, then Messages."],
-    ["#setupNext, #setupSkip, #setupForm button, #hostHosts button", "Only they can answer this. You can connect their website in Admin View."], ["#meOut", "This would sign them out everywhere."], ["#meDelete", "Only they can delete their own account here. To remove a client yourself, press Leave, then Remove this client."], ["#signOut", "This is their sign out. Press Leave to go back to Admin View."], ["#meList .side", "Connecting this needs their own login."], ["#ask button", "Only they can do this sign-in step."], ["#hostSend", "Only they can give their hosting login. It is locked in their own browser."], ["#hostHelp", "This would start a message in their name."]];
+    ["#setupNext, #setupSkip, #setupForm button", "Only they can answer this. You can connect their website in Admin View."], ["#meOut", "This would sign them out everywhere."], ["#meDelete", "Only they can delete their own account here. To remove a client yourself, press Leave, then Remove this client."], ["#signOut", "This is their sign out. Press Leave to go back to Admin View."]];
   const THEIRS = WHY.map(x => x[0]).join(", ");
   let whyFor = null;
   const hideWhy = () => { clearTimeout(actingTimer); whyFor?.removeAttribute("aria-describedby"); whyFor = null; $("why").hidden = true; };
@@ -176,14 +166,14 @@
     const top = r.top - w.offsetHeight - 16, room = top > $("acting").getBoundingClientRect().bottom, mid = r.left + r.width / 2, left = Math.max(12, Math.min(mid - w.offsetWidth / 2, document.documentElement.clientWidth - w.offsetWidth - 12));
     w.classList.toggle("under", !room); w.style.top = (room ? top : r.bottom + 16) + "px"; w.style.left = left + "px"; w.style.setProperty("--tip", mid - left + "px"); }
   const theirs = e => acting && e.target.closest?.(THEIRS);
-  const onlyThem = e => { const form = e.type === "submit" && acting && e.target.matches("#agreeForm, #noteForm, #mailForm, #setupForm, #hostForm"), b = form ? [...e.target.querySelectorAll("button")].find(x => x.matches(THEIRS) && x.offsetParent) : theirs(e); if (!form && !b) return;
+  const onlyThem = e => { const form = e.type === "submit" && acting && e.target.matches("#agreeForm, #noteForm, #mailForm, #setupForm"), b = form ? [...e.target.querySelectorAll("button")].find(x => x.matches(THEIRS) && x.offsetParent) : theirs(e); if (!form && !b) return;
     e.preventDefault(); e.stopImmediatePropagation(); if (b) { showWhy(b); actingTimer = setTimeout(hideWhy, 5000); } };
   for (const n of ["pointermove", "focusin"]) addEventListener(n, e => { const b = theirs(e); if (b && b !== whyFor && e.pointerType !== "touch") showWhy(b); });
   for (const n of ["pointerout", "focusout"]) addEventListener(n, e => { if (whyFor && e.pointerType !== "touch" && !whyFor.contains(e.relatedTarget)) hideWhy(); });
   addEventListener("scroll", hideWhy, { passive: true, capture: true }); addEventListener("keydown", e => { if (e.key === "Escape") hideWhy(); });
   addEventListener("click", onlyThem, true); addEventListener("submit", onlyThem, true);
 
-  /* their name at the top opens My account: who they are, their website and its services. No login is ever typed here. */
+  /* their name at the top opens My account: who they are and their website. No login is ever typed here. */
   function nameTop(t, plain) { $("site").textContent = t; $("site").hidden = !t; $("site").disabled = !!plain; $("site").setAttribute("aria-label", plain ? t : t + ", my account"); document.querySelector(".top").classList.toggle("named", !!t); }
   $("site").onclick = () => { if ($("account").hidden) show("account"); };
   let accountFor = "";
@@ -195,41 +185,18 @@
     if (ok) { wipe(); signedOut("Your account is deleted."); } else if (session) $("meDeleteMsg").textContent = "That didn't go through. Please try again in a minute.";
   };
   async function loadAccount() {
-    $("meDeleteBox").hidden = true; $("meDelete").setAttribute("aria-expanded", false); $("meDeleteText").textContent = "This removes your requests, messages, pictures and signed agreement from the portal, for good. Business details stay if someone else uses the same website. Copies may stay in my email. You can sign up again any time. Your website stays online.";
-    $("meMsg").textContent = $("svcMsg").textContent = ""; if (accountFor !== session) { wantShut(false); $("wantName").value = $("wantWhy").value = $("meName").value = $("mePhone").value = $("meEmails").textContent = $("meSite").textContent = ""; $("meServices").hidden = $("meAgree").hidden = true; }
+    $("meDeleteBox").hidden = true; $("meDelete").setAttribute("aria-expanded", false); $("meDeleteText").textContent = "This removes your requests, messages and pictures from the portal, for good. I keep the agreement you signed. Business details stay if someone else uses the same website. Copies may stay in my email. You can sign up again any time. Your website stays online.";
+    $("meMsg").textContent = ""; if (accountFor !== session) { $("meName").value = $("mePhone").value = $("meEmails").textContent = $("meSite").textContent = ""; $("meAgree").hidden = true; }
     const key = session; if (accountFor !== key) $("meSave").disabled = true; // a blank form must never replace what is saved
     try {
       const r = await call({ action: "account" }); if (!r.ok) throw 0; if (key !== session) return;
       if (accountFor !== key || !$("meForm").contains(document.activeElement)) { $("meName").value = r.name; $("mePhone").value = r.phone; $("meHealth").checked = !!r.health; healthNote(); } accountFor = key; $("meSave").disabled = false;
-      $("meEmails").textContent = r.emails.join(", "); if (r.emails.length > 1) $("meDeleteText").textContent += " It also removes it for everyone who signs in here: " + r.emails.join(", ") + "."; $("meSite").textContent = r.site ? r.site.replace(/^https?:\/\//, "") : setup.site ? setup.site + " (being connected)" : "Not set up yet"; $("meSetup").hidden = !!r.site; hosting = r.hosting || null; $("meHost").hidden = $("meHostText").hidden = !hosting; if (hosting) { $("meHostText").textContent = { login: "Your hosting is not connected yet.", asked: "Your hosting is waiting for your yes.", checking: "I'm connecting your hosting.", connected: "Your hosting is connected." }[hosting.state]; $("meHost").hidden = ["checking", "connected"].includes(hosting.state); $("meHost").textContent = "Connect my hosting"; } drawSetupBtn();
+      $("meEmails").textContent = r.emails.join(", "); if (r.emails.length > 1) $("meDeleteText").textContent += " It also removes it for everyone who signs in here: " + r.emails.join(", ") + "."; $("meSite").textContent = r.site ? r.site.replace(/^https?:\/\//, "") : setup.site ? setup.site + " (being connected)" : "Not set up yet"; $("meSetup").hidden = !!r.site; hosting = r.hosting || null; $("meHostText").textContent = hostingSays(); $("meHostText").hidden = !hosting; drawSetupBtn();
       const have = Object.keys(r.business.saved).length; $("meBizText").textContent = have ? r.business.saved.name || "Your details are saved." : "Phone, hours, services and more, so your website stays right.";
       $("meAgree").hidden = !r.signed; if (r.signed) $("meSigned").textContent = `Signed by ${r.signed.name} on ${day(r.signed.at)}`;
-      $("meServices").hidden = !r.site; $("wantKnown").replaceChildren(...(r.known || []).map(x => new Option(x)));
-      $("meList").replaceChildren(...r.services.map(x => { const li = el("li"), d = el("div"); d.append(el("b", "", x.name), el("small", "", x.what)); li.append(d);
-        if (x.state === "connect") { const b = el("button", "side", "Connect"); b.type = "button"; b.setAttribute("aria-label", "Connect " + x.name); b.onclick = () => connectService(x.name, b); li.append(b); }
-        else li.append(el("span", x.state === "connected" ? "ok" : "own", { connected: "Connected", waiting: "In progress", own: "You sign in yourself" }[x.state])); return li; }), ...(r.wanted || []).map(x => { const li = el("li"), d = el("div"); d.append(el("b", "", x), el("small", "", "I'm finding out how to connect it")); li.append(d, el("span", "own", "Asked")); return li; })); $("meList").hidden = !$("meList").children.length;
-    } catch { $("svcMsg").textContent = ""; $("meMsg").textContent = "Couldn't load your account. Please try again in a minute."; }
+    } catch { $("meMsg").textContent = "Couldn't load your account. Please try again in a minute."; }
   }
   const healthNote = () => { $("meHealthNote").hidden = !$("meHealth").checked; }; $("meHealth").onchange = healthNote;
-  async function connectService(service, b) {
-    $("svcMsg").className = "msg"; b.disabled = true; $("svcMsg").textContent = "";
-    try { const r = await call({ action: "access", service }); if (!r.ok) throw r.error; if (r.state === "steps") return goHome(); await loadAccount(); $("svcMsg").className = "msg soft"; $("svcMsg").textContent = `Thank you! I'll ask ${service} for access. Then they'll email you, and you just say yes.`; }
-    catch (e) { $("svcMsg").textContent = e === "busy" ? "That's enough for today. Please try again tomorrow." : "That didn't go through. Please try again in a minute."; b.disabled = false; }
-  }
-  const HOST_FIRST = "Please connect your hosting first. That shows me the website is yours.";
-  const lookAround = async () => { try { return await call({ action: "look" }); } catch { return {}; } };
-  $("lookBtn").onclick = async () => {
-    const m = $("svcMsg"); $("lookBtn").disabled = true; m.className = "msg soft"; m.textContent = "Reading your website\u2026"; const r = await lookAround(); if (r.added?.length) await loadAccount();
-    m.textContent = !r.ok ? r.error === "busy" ? "That's enough for today. Please try again tomorrow." : "I couldn't open your website. Please try again in a minute." : r.added.length ? "I found " + r.added.join(", ") + "." : "Nothing new. Your list is complete, as far as I can see."; m.className = "msg soft"; $("lookBtn").disabled = false;
-  };
-  const wantShut = on => { $("wantForm").hidden = !on; $("wantOpen").setAttribute("aria-expanded", !!on); };
-  $("wantOpen").onclick = () => { wantShut($("wantForm").hidden); if (!$("wantForm").hidden) $("wantName").focus(); };
-  $("wantForm").addEventListener("submit", async e => {
-    e.preventDefault(); const m = $("svcMsg"); m.className = "msg"; const service = $("wantName").value.trim(), why = $("wantWhy").value.trim(), bad = unsafe(service + " " + why); if (service.length < 2) { m.textContent = "Type its name first."; return $("wantName").focus(); } if (bad) return void (m.textContent = bad);
-    $("wantSend").disabled = true; m.textContent = ""; let t = "That didn't go through. Please try again in a minute.";
-    try { const r = await call({ action: "want", service, why }); if (r.ok) { m.className = "msg soft"; $("wantName").value = $("wantWhy").value = ""; wantShut(false); await loadAccount(); t = { added: r.own ? "Added. Nothing to connect: you keep signing in to this one yourself. I'll ask if I need you to do something there." : "Added to your list.", have: "That one is already on your list.", asked: "Got it. I'll find out how to connect it and email you when it's ready." }[r.state]; } else if (r.error === "busy") t = "That's enough for now. Please try again tomorrow."; else if (r.error === "hosting") t = HOST_FIRST; else if (r.error === "missing") t = "Please check the name."; else if (r.error === "private") t = "Please leave private details out."; } catch {}
-    m.textContent = t; $("wantSend").disabled = false;
-  });
   $("meForm").addEventListener("submit", async e => {
     e.preventDefault(); const name = $("meName").value.trim(), phone = $("mePhone").value.trim(), bad = unsafe(name); if (bad) return void ($("meMsg").textContent = bad);
     if (phone && !/^[\d\s()+.x-]{7,30}$/i.test(phone)) return void ($("meMsg").textContent = "Please check the phone number.");
@@ -311,15 +278,17 @@
   $("agreeAsk").onclick = () => show("mail"); $("meRead").onclick = () => show("agree");
 
   /* first visit: which website is theirs? One question at a time, and always skippable. */
-  let setup = "", setupAt = "site", hosting = null, waits = false; // waits: their requests start once their hosting is connected
-  function drawSetupBtn() { $("setupBtn").hidden = agreed && !setup; $("setupBtn").textContent = !agreed ? "Read and sign the agreement" : setup === "ask" ? "Set up my website" : setup.none ? "Add my website" : "My website: being connected"; $("hostBtn").hidden = !agreed || !["login", "asked"].includes(hosting?.state); }
+  let setup = "", setupAt = "site", hosting = null, waits = false; // hosting: null once changes can go live. waits: their requests start after that
+  function drawSetupBtn() { $("setupBtn").hidden = agreed && !setup; $("setupBtn").textContent = !agreed ? "Read and sign the agreement" : setup === "ask" ? "Set up my website" : setup.none ? "Add my website" : setup.builder ? "Use a different website" : "My website: being connected"; const says = agreed && (setup.builder ? builderSays(setup.builder) : hostingSays()); $("siteSays").textContent = says || ""; $("siteSays").hidden = !says; $("newBtn").hidden = agreed && !!(setup.builder || hosting?.builder); if ($("newBtn").hidden) openCats(false); }
+  const builderSays = b => `Your website is made with ${b}. I can't change those from here yet, but you can still message me.`;
+  const hostingSays = () => !hosting ? "" : hosting.builder ? builderSays(hosting.builder) : "I'm connecting your website. I'll email you when it's ready.";
   $("setupBtn").onclick = () => show("setup");
   function setupStep(at) {
     setupAt = at; const said = setup.site || "", W = {
-      site: ["What's your website?", "Its address works best, like example.com.", "Next", "Not now"], host: ["Who is it with?", "Where you log in to change it or pay for it.", "", "I'm not sure"],
-      connected: ["Found it!", "Your website is in your portal.", "Next", ""], waiting: ["Got it, thank you!", "I'll connect your website and email you. You can send requests now.", "Open my portal", ""], none: ["That's fine!", "You can add it any time. Requests and messages work now.", "Open my portal", ""] }[at];
+      site: ["What's your website?", "Its address works best, like example.com.", "Next", "Not now"],
+      connected: ["Found it!", "Your website is in your portal.", "Next", ""], waiting: ["Got it, thank you!", "I'll look at your website and email you. You can send requests now.", "Open my portal", ""], none: ["That's fine!", "You can add it any time. Requests and messages work now.", "Open my portal", ""], builder: ["Not this one yet", builderSays(setup.builder), "Open my portal", ""] }[at];
     $("setupTitle").textContent = W[0]; $("setupText").textContent = W[1]; $("setupNext").textContent = W[2]; $("setupNext").hidden = !W[2]; $("setupSkip").textContent = W[3]; $("setupSkip").hidden = !W[3];
-    $("setupSite").hidden = $("setupNew").hidden = at !== "site"; if (at === "site") $("setupSite").value = said; $("setupHosts").hidden = at !== "host"; $("setupMsg").textContent = "";
+    $("setupSite").hidden = at !== "site"; if (at === "site") $("setupSite").value = said; $("setupMsg").textContent = "";
     if (!$("setup").hidden) $("setupTitle").focus({ preventScroll: true });
   }
   let setupBusy = false;
@@ -329,46 +298,24 @@
       const r = await call({ action: "setup", ...body });
       if (r.error === "busy") $("setupMsg").textContent = "That's a lot of tries. Please send me a message instead.";
       else if (!r.ok) throw 0;
-      else { setup = r.state === "connected" ? "" : body.none ? { none: true } : { site: body.site }; drawSetupBtn(); setupStep(r.state); if (r.state === "connected") { $("setupText").textContent = "I'm looking at what it uses\u2026"; const l = await lookAround(); $("setupText").textContent = "Your website is in your portal." + (l.added?.length ? ` It uses ${l.added.join(", ")}. You'll find those under My account.` : ""); } }
+      else { setup = r.state === "connected" ? "" : body.none ? { none: true } : { site: body.site, builder: r.builder || "" }; drawSetupBtn(); setupStep(r.state); }
     } catch { $("setupMsg").textContent = "That didn't go through. Please try again in a minute."; }
     setupBusy = false; $("setupNext").disabled = false;
   }
-  $("setupHosts").replaceChildren(...["GoDaddy", "Wix", "Squarespace", "WordPress", "Shopify", "Someone else"].map(h => { const b = el("button", "", h); b.type = "button"; b.onclick = () => tellSite({ site: setup.site, host: h }); return b; }));
-  $("setupSkip").onclick = () => setupAt === "host" ? tellSite({ site: setup.site, host: "Not sure" }) : setup.site ? goHome() : tellSite({ none: true }); // "Not now" never wipes a website they already told me about
+  $("setupSkip").onclick = () => setup.site ? goHome() : tellSite({ none: true }); // "Not now" never wipes a website they already told me about
   $("setupForm").addEventListener("submit", async e => {
-    e.preventDefault(); if (setupAt === "host") return;
-    if (setupAt !== "site") { $("setupNext").disabled = true; try { await open(session); if (hosting?.state === "login") show("host"); } catch { goHome(); } $("setupNext").disabled = false; return; } // asks again, so their pages show up
+    e.preventDefault();
+    if (setupAt !== "site") { $("setupNext").disabled = true; try { await open(session); } catch { goHome(); } $("setupNext").disabled = false; return; } // asks again, so their pages show up
     const site = $("setupSite").value.trim(), bad = unsafe(site);
     if (site.replace(/[^a-z0-9]/gi, "").length < 3 || bad) { $("setupMsg").textContent = bad || "Please type its name or address."; return $("setupSite").focus(); }
     tellSite({ site });
   });
 
-  /* their hosting: they log in at that company and say yes there. Nothing is typed here but the email they use for it. */
-  function drawHost() {
-    const s = hosting?.state, go = hosting?.company === "GoDaddy", at = s === "login" ? hostPick === "GoDaddy" ? "mail" : "pick" : s === "asked" ? go ? "yes" : "wait" : s;
-    $("hostText").textContent = { pick: "Which company keeps your website online? It's who you pay for it.", mail: "GoDaddy will email you there. You log in, press one button, and that's all.", yes: "Look for an email from GoDaddy. Press the button in it, log in, and press Confirm Access. It can take a day to arrive, and it works for two days.", wait: "Thank you! I'll find out what your hosting company needs and message you.", checking: "Thank you! That's all I need. I'll do the rest and email you.", connected: "Your hosting is connected." }[at] || "";
-    $("hostHosts").hidden = at !== "pick"; $("hostMail").hidden = at !== "mail"; $("hostSend").hidden = !["mail", "yes"].includes(at); $("hostSend").textContent = at === "yes" ? "I pressed Confirm" : "Email me"; $("hostHelp").hidden = at === "connected"; $("hostMsg").textContent = "";
-    if (at === "mail" && !$("hostEmail").value) $("hostEmail").value = store.get("portal-last") || "";
-  }
-  let hostPick = "";
-  async function tellHost(body) {
-    const m = $("hostMsg"), all = [$("hostSend"), ...$("hostHosts").children]; m.textContent = ""; all.forEach(b => { b.disabled = true; });
-    try { const r = await call({ action: "hosting", ...body }); if (!r.ok) throw r.error; hosting = { state: r.state, company: body.company || "" }; hostPick = ""; drawSetupBtn(); drawHost(); $("hostTitle").focus(); }
-    catch (x) { m.textContent = x === "busy" ? "That's a lot of tries. Please send me a message instead." : "That didn't go through. Please try again in a minute."; }
-    all.forEach(b => { b.disabled = false; });
-  }
-  $("hostHosts").replaceChildren(...["GoDaddy", "Someone else", "Not sure"].map(h => { const b = el("button", "", h === "Not sure" ? "I'm not sure" : h); b.type = "button"; b.onclick = () => { if (h !== "GoDaddy") return tellHost({ company: h }); hostPick = h; drawHost(); $("hostEmail").focus(); }; return b; }));
-  /* the developer adds the file login that access leads to. Locked here with the publisher's public key: only the locked text is sent. */
+  /* the developer adds the file login for a website. Locked here with the publisher's public key: only the locked text is sent. */
   async function lockLogin(o) {
     const raw = Uint8Array.from(atob(cfg.hostingKey), c => c.charCodeAt(0)), text = new TextEncoder().encode(JSON.stringify(o)); if (text.length > 446) throw "long";
     const key = await crypto.subtle.importKey("spki", raw, { name: "RSA-OAEP", hash: "SHA-256" }, false, ["encrypt"]), out = new Uint8Array(await crypto.subtle.encrypt({ name: "RSA-OAEP" }, key, text)); return btoa(String.fromCharCode(...out));
   }
-  $("hostBtn").onclick = $("meHost").onclick = () => show("host"); $("hostHelp").onclick = () => { show("mail"); if (!$("mailText").value) $("mailText").value = "I need help connecting my hosting."; };
-  $("hostForm").addEventListener("submit", e => {
-    e.preventDefault(); if ($("hostSend").hidden || $("hostSend").disabled) return; if (hosting?.state === "asked") return tellHost({ yes: true });
-    const email = $("hostEmail").value.trim(); if (!/^\S+@\S+\.\S+$/.test(email)) { $("hostMsg").textContent = "Please check the email address."; return $("hostEmail").focus(); } tellHost({ company: "GoDaddy", email });
-  });
-
   /* paw prints */
   function trail(k, labels) {
     const t = el("div", "trail"); if (!labels) t.setAttribute("aria-hidden", "true");
@@ -387,7 +334,7 @@
     if (!items.length) $("listMsg").textContent = "Loading\u2026";
     try {
       const r = await call({ action: "list" }); if (!r.ok) throw 0;
-      items = r.items; mails = r.messages || []; drawMailBtn(); drawMail(); drawAsk(r.asks || []); if (!$("one").hidden && current) { const now = items.find(i => i.id === current.id); if (now && now.status + now.notes !== current.status + current.notes && $("noteForm").hidden) { current = now; drawOne(); } } $("listMsg").textContent = "";
+      items = r.items; mails = r.messages || []; drawMailBtn(); drawMail(); if (!$("one").hidden && current) { const now = items.find(i => i.id === current.id); if (now && now.status + now.notes !== current.status + current.notes && $("noteForm").hidden) { current = now; drawOne(); } } $("listMsg").textContent = "";
     } catch { $("listMsg").textContent = "Couldn't load your requests. Please try again in a minute."; return; }
     const row = i => { const li = el("li", state(i).turn ? "ready" : ""), b = el("button"), d = el("div");
       d.append(el("b", "", i.title), el("small", "", state(i).say)); b.append(d, trail(state(i).k)); b.onclick = () => show("one", true, i.id); li.append(b); return li; };
@@ -396,7 +343,7 @@
     $("openBox").hidden = !openOnes.length; $("doneBox").hidden = !done.length;
     const rest = done.length && !openOnes.length;
     pose($("homePose"), rest ? "done" : "hello");
-    $("homeSub").hidden = !rest || !!setup || !agreed || !!ask || mails.some(m => m.us && !m.seen);
+    $("homeSub").hidden = !rest || !!setup || !agreed || !!hosting || mails.some(m => m.us && !m.seen);
   }
   const RATIO = { hello: 527, working: 541, deliver: 634, done: 430, review: 734 };
   function pose(img, name) { const src = `img/${name}.webp`; if (img.getAttribute("src") !== src) { img.width = 1000; img.height = RATIO[name]; img.src = src; } }
@@ -457,56 +404,6 @@
     number: n => ({ title: `Approve a ${n} sign-in?`, say: `Have your phone handy. ${n} will ask you to match a number, and I'll show it here. I'll start within 10 minutes if I'm at my desk. If nothing comes, I'll ask again.`, yes: "I'm ready", after: "Your number is coming", then: "Keep this open. The number shows here in a moment." }),
     code: n => ({ title: `Can you sign in to ${n}?`, say: `${n} may send you a code. Type it only on ${n}'s own page. I never need it.`, yes: "I did it", after: "Thank you! Checking now", then: "I'll take it from here.", link: 1 }),
     passkey: n => ({ title: `Can you sign in to ${n}?`, say: "This one uses your fingerprint, face or security key, so only you can do it.", yes: "I did it", after: "Thank you! Checking now", then: "I'll take it from here.", link: 1 }) };
-  // Adding a helper: one small step on the screen at a time. The place is kept if the phone reloads the page.
-  let at = 0; const place = v => { try { if (v === undefined) return Number(sessionStorage.getItem("at " + ask.id)) || 0; sessionStorage.setItem("at " + ask.id, v); } catch {} return 0; };
-  const guided = () => ask?.how === "invite" && ask.status === "Asked" && ask.steps?.length > 0;
-  function drawStep() {
-    const steps = ask.steps, link = /^https:\/\//.test(ask.link || ""); if (!link && !at) at = 1; at = Math.min(at, steps.length);
-    const first = !at, step = first ? "" : steps[at - 1], mail = step.match(/\S+@\S+\.\w+/)?.[0] || "";
-    $("askTitle").textContent = first ? `Can you add me to ${ask.service}?` : `Step ${at} of ${steps.length}`;
-    $("askText").textContent = first ? ask.why : mail ? step.replace(mail, "").trim() : step; $("askHow").hidden = !first; $("askSteps").hidden = true;
-    $("askCopy").hidden = !mail; $("askCopy").textContent = mail; $("askCopy").dataset.mail = mail; $("askCopied").textContent = mail ? "Tap it to copy" : "";
-    $("askLink").hidden = !link; if (link) $("askLink").href = ask.link; $("askLink").className = first ? "btn" : "link"; $("askLink").textContent = first ? "Open " + ask.service : `Back to ${ask.service}`;
-    $("askYes").hidden = first; $("askYes").textContent = at < steps.length ? "Next" : "I did it";
-  }
-  $("askLink").onclick = () => { if (guided() && !at) { at = 1; place(1); setTimeout(drawStep, 300); } };
-  $("askCopy").onclick = async () => { try { await navigator.clipboard.writeText($("askCopy").dataset.mail); $("askCopied").textContent = "Copied. Now paste it there."; } catch { $("askCopied").textContent = "Press and hold it to copy."; } };
-  let ask = null, askTimer = 0; const pace = () => ask?.status === "Ready" && ask.how === "number" ? 2500 : 8000;
-  function drawAsk(list) {
-    const was = ask; ask = list.find(a => a.status === "Ready") || list.find(a => a.status === "Asked") || null; clearTimeout(askTimer);
-    if (ask && was && ask.id === was.id && ask.status === was.status && ask.how === was.how && (ask.number || "") === (was.number || "")) { askTimer = setTimeout(checkAsk, pace()); return; } // unchanged: don't disturb screen readers
-    $("askMsg").textContent = ""; $("askSteps").hidden = $("askLink").hidden = $("askNumber").hidden = $("askCopy").hidden = true; $("askCopied").textContent = ""; $("askLink").className = "link"; $("askYes").hidden = $("askNo").hidden = !ask || ask.status === "Ready";
-    if (!ask) {
-      $("askHow").hidden = true;
-      if (was?.status !== "Ready") { $("ask").hidden = true; return; }
-      const good = list.find(a => a.id === was.id)?.status === "Done"; $("askTitle").textContent = good ? "Thank you!" : "Time ran out";
-      $("askText").textContent = good ? "That's everything for now." : "No problem. I'll ask again when I'm ready. If your phone asks about a sign-in now, say no.";
-      return;
-    }
-    const ready = ask.status === "Ready", n = ask.service, k = (KIND[ask.how] || KIND.code)(n), number = ready && ask.how === "number" && ask.number || "";
-    $("ask").hidden = false;
-    $("askTitle").textContent = number ? "Match this number" : ready ? k.after : k.title;
-    $("askText").textContent = number ? `Choose or type it in the ${n} message on your phone. Say no to any other number.` : ready ? k.then : ask.why;
-    $("askHow").textContent = k.say; $("askHow").hidden = ready;
-    $("askNumber").textContent = number; $("askNumber").hidden = !number;
-    $("askSteps").replaceChildren(...(ask.steps || []).map(x => el("li", "", x))); $("askSteps").hidden = ready || !ask.steps?.length;
-    const link = !ready && k.link && /^https:\/\//.test(ask.link || ""); $("askLink").hidden = !link; if (link) { $("askLink").href = ask.link; $("askLink").textContent = "Open " + n; }
-    $("askYes").textContent = k.yes;
-    if (guided()) { at = place(); drawStep(); }
-    askTimer = setTimeout(checkAsk, pace());
-  }
-  async function checkAsk() {
-    if (!session || !ask) return;
-    if (!document.hidden) try { const r = await call({ action: "list" }); if (r.ok) return drawAsk(r.asks || []); } catch {}
-    clearTimeout(askTimer); askTimer = setTimeout(checkAsk, pace());
-  }
-  async function answerAsk(ready) {
-    const a = ask; $("askYes").disabled = $("askNo").disabled = true; $("askMsg").textContent = "";
-    try { const r = await call({ action: "answer", id: a.id, ready }); if (!r.ok && r.error !== "expired") throw 0; drawAsk(r.ok && ready ? [{ ...a, status: "Ready" }] : []); if (!r.ok) $("listMsg").textContent = "That one ran out of time. I'll ask again."; }
-    catch { $("askMsg").textContent = "That didn't go through. Please try again."; }
-    $("askYes").disabled = $("askNo").disabled = false;
-  }
-  $("askYes").onclick = () => { if (guided() && at < ask.steps.length) { place(++at); drawStep(); return; } answerAsk(true); }; $("askNo").onclick = () => answerAsk(false);
   document.addEventListener("visibilitychange", () => { if (document.hidden || !session) return; if (desk) desk.load(); else if (!$("home").hidden || !$("one").hidden || !$("mail").hidden) loadList(); });
 
   /* one request */
@@ -562,8 +459,7 @@
   const CATS = {
     change: { type: "Website change", spot: true, head: "Tap the spot", ask: "What should change?", hint: "Say it in your own words. Type any new wording exactly as it should appear." },
     add: { type: "Something new", page: true, head: "Where should it go?", ask: "What would you like to add?", hint: "A photo, a page, a person, an announcement\u2026" },
-    fix: { type: "Something's broken", spot: true, head: "Tap the problem", ask: "What's going wrong?", hint: "What happened, and what did you expect instead?" },
-    help: { type: "Question or IT help", head: "Ask away", ask: "How can I help?", hint: "Email, devices, accounts, or anything tech." } };
+    fix: { type: "Something's broken", spot: true, head: "Tap the problem", ask: "What's going wrong?", hint: "What happened, and what did you expect instead?" } };
   let cat = "change", pages = [], pageCat = "", drafts = {};
   /* each kind of request keeps its own half-written text, pictures and tick */
   function useCat(next) {
@@ -660,7 +556,7 @@
       if (r.error === "busy") { $("formMsg").textContent = "That's today's limit of requests. Your words are saved here, so please send this one tomorrow. If it can't wait, send me a message."; b.disabled = false; b.textContent = "Send it"; return; }
       if (!r.ok) throw new Error(r.error);
       requestToken = ""; spot = null; $("reqForm").reset(); reqPics.clear(); keepDraft(); delete drafts[cat]; pageCat = "";
-      $("sentText").textContent = waits && hosting ? "It starts as soon as your hosting is connected." : "Your request is on its way."; $("sentTrail").replaceChildren(trail(0, true)); history.replaceState({ name: "home" }, ""); show("sent", false); $("back").hidden = false; loadList();
+      $("sentText").textContent = waits ? "It starts as soon as your website is connected." : "Your request is on its way."; $("sentTrail").replaceChildren(trail(0, true)); history.replaceState({ name: "home" }, ""); show("sent", false); $("back").hidden = false; loadList();
     } catch { $("formMsg").textContent = "That didn't go through. Nothing you typed was lost. Please try again in a minute."; }
     b.disabled = false; b.textContent = "Send it";
   });
@@ -670,31 +566,10 @@
     for (const n in SCREENS) $(n).hidden = true;
     $("gate").hidden = false; $("back").hidden = true; $("install").classList.remove("away"); document.body.classList.remove("wide"); $("pinHelp").hidden = !pinStep;
     $("askEmail").hidden = pinStep; $("askPin").hidden = $("gateBack").hidden = !pinStep;
-    drawGoogle(); if ($("google").childElementCount) $("google").hidden = $("or").hidden = pinStep;
     if (DEMO) $("demo").textContent = pinStep ? "Preview: no email is sent. Type any 6 numbers" : "Preview: nothing is sent";
     $("gateBtn").textContent = pinStep ? "Open my portal" : "Email me a code"; $("gateMsg").textContent = msg; $("otp").value = "";
   }
-  function signedOut(msg, keep) { if (keep && !acting && pageCat) keepDraft(); /* the sign-in ran out: their words wait on this device for the same person */ if (!acting) { drafts = {}; pageCat = ""; if (!keep) store.set(DRAFT, null); $("reqForm").reset(); reqPics.clear(); } acting = ""; document.body.classList.remove("asThem"); $("acting").hidden = true; session = ""; desk?.stop(); desk = null; items = []; mails = []; mailDrafts = {}; $("mailList").replaceChildren(); ask = null; current = null; clearTimeout(askTimer); $("ask").hidden = true; store.set(KEY, null); for (const k in shotCache) delete shotCache[k]; nameTop(""); accountFor = bizFor = ""; clearTimeout(bizTimer); agreed = true; agreement = null; $("agreeForm").reset(); gate(false, msg); }
-  /* the real Google button; Google sends back a signed note saying who they are, and the backend checks it */
-  async function googleIn(credential) {
-    $("gateMsg").textContent = "";
-    try {
-      const r = await call({ action: "google", credential });
-      if (r.ok) { waiting(null); if (!await open(r.session)) throw 0; }
-      else if (r.error === "usecode") $("gateMsg").textContent = "Please use the email code for that address.";
-      else throw 0;
-    } catch { $("gateMsg").textContent = "Couldn't sign in. Please try again, or use the email code."; }
-  }
-  let googleReady = false;
-  function drawGoogle() {
-    if (googleReady || !(DEMO || cfg.googleClientId)) return; googleReady = true;
-    const box = $("google"), on = () => { box.hidden = $("or").hidden = !$("askPin").hidden; };
-    if (DEMO) { const b = el("button", "", "Sign in with Google"); b.type = "button"; b.onclick = () => googleIn("demo"); box.append(b); return on(); }
-    const s = el("script"); s.src = "https://accounts.google.com/gsi/client"; s.async = true;
-    s.onload = () => { google.accounts.id.initialize({ client_id: cfg.googleClientId, callback: r => googleIn(r.credential) }); on(); google.accounts.id.renderButton(box, { theme: "outline", size: "large", shape: "pill", text: "signin_with", width: 280 }); };
-    s.onerror = () => { googleReady = false; }; // the email code still works
-    document.head.append(s);
-  }
+  function signedOut(msg, keep) { if (keep && !acting && pageCat) keepDraft(); /* the sign-in ran out: their words wait on this device for the same person */ if (!acting) { drafts = {}; pageCat = ""; if (!keep) store.set(DRAFT, null); $("reqForm").reset(); reqPics.clear(); } acting = ""; document.body.classList.remove("asThem"); $("acting").hidden = true; session = ""; desk?.stop(); desk = null; items = []; mails = []; mailDrafts = {}; $("mailList").replaceChildren(); current = null; store.set(KEY, null); for (const k in shotCache) delete shotCache[k]; nameTop(""); accountFor = bizFor = ""; clearTimeout(bizTimer); agreed = true; agreement = null; $("agreeForm").reset(); gate(false, msg); }
   $("gateBack").onclick = () => { waiting(null); gate(false); $("email").focus(); };
   $("signOut").onclick = $("deskOut").onclick = () => { call({ action: "signout" }).catch(() => {}); drafts = {}; pageCat = ""; store.set(DRAFT, null); $("reqForm").reset(); reqPics.clear(); signedOut(""); };
   $("gateForm").addEventListener("submit", async e => {
