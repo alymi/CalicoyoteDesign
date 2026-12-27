@@ -15,7 +15,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Calicoyote">
 <link rel="preload" href="fonts/almendra-bold.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="portal.css?v=44">
+<link rel="stylesheet" href="portal.css?v=45">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -98,16 +98,30 @@
       <label for="meName">Name</label><input id="meName" maxlength="80" autocomplete="name">
       <label for="mePhone">Phone</label><input id="mePhone" type="tel" maxlength="30" autocomplete="tel">
       <label class="tick" for="meHealth"><input id="meHealth" type="checkbox"> My website needs to follow HIPAA rules</label>
-      <p id="meHealthNote" class="soft" hidden>Press Save to tell me. I'll follow them when I work on your website. Please leave patient details out of your requests.</p>
+      <p id="meHealthNote" class="soft" hidden>Press Save to tell me. Next, I'll ask about your patient form. I'll follow the rules when I work on your website. Please leave patient details out of your requests.</p>
       <p class="label">I sign in with</p><p id="meEmails"></p>
       <button id="meSave" class="btn lite" disabled>Save</button><p id="meMsg" class="msg soft" role="status"></p>
     </form>
     <h2 class="gap2">My website</h2><div class="panel"><p id="meSite"></p><button type="button" id="meSetup" class="btn lite">Set up my website</button><p id="meHostText" class="soft" hidden></p></div>
+    <div id="meCareBox" hidden><h2 class="gap2">My patient form</h2><div class="panel"><p id="meCareText"></p><button type="button" id="meCare" class="btn lite"></button></div></div>
     <h2 class="gap2">My business</h2><div class="panel"><p id="meBizText"></p><button type="button" id="meBiz" class="btn lite">My business details</button></div>
     <div id="meAgree" hidden><h2 class="gap2">My agreement</h2><div class="panel"><p id="meSigned"></p><button type="button" id="meRead" class="btn lite">Read it</button></div></div>
     <button type="button" id="meOut" class="link quiet">Sign out on all my devices</button>
     <button type="button" id="meDelete" class="link quiet" aria-expanded="false" aria-controls="meDeleteBox">Delete my account</button>
     <div id="meDeleteBox" class="panel" hidden><h2>Delete my account?</h2><p id="meDeleteText"></p><button type="button" id="meDeleteYes" class="btn bad">Delete everything</button><button type="button" id="meDeleteNo" class="btn lite">Keep my account</button><p id="meDeleteMsg" class="msg" role="alert"></p></div>
+  </section>
+
+  <section id="care" hidden>
+    <form id="careForm" class="panel mid" novalidate>
+      <h1 id="careTitle" tabindex="-1"></h1><p id="careText"></p>
+      <input id="careUrl" type="text" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" maxlength="500" placeholder="hipaa.jotform.com/..." aria-labelledby="careTitle">
+      <ol id="careSteps" class="steps"></ol>
+      <a id="careOpen" class="btn lite" target="_blank" rel="noopener noreferrer"></a>
+      <a id="carePics" class="link" target="_blank" rel="noopener noreferrer">See these steps with pictures</a>
+      <p id="careMsg" class="msg" role="alert"></p>
+      <button id="careNext" class="btn"></button>
+      <button type="button" id="careSkip" class="link"></button>
+    </form>
   </section>
 
   <section id="biz" hidden>
@@ -213,7 +227,7 @@
   <section id="person" hidden>
     <h1 id="personTitle" class="page" tabindex="-1"></h1>
     <div class="panel ask"><p id="personWho"></p><p id="personSigned" class="soft"></p><button type="button" id="personMail" class="btn lite"></button><button type="button" id="personOpen" class="btn lite">Open their portal</button><p id="personMsg" class="msg" role="alert"></p></div>
-    <div class="panel ask"><h2>Website</h2><button type="button" id="personSite" class="who"></button><ul id="personPages" class="list"></ul><p id="personAlso" class="soft"></p></div>
+    <div class="panel ask"><h2>Website</h2><button type="button" id="personSite" class="who"></button><ul id="personPages" class="list"></ul><p id="personForm" class="soft"></p><p id="personAlso" class="soft"></p></div>
     <div id="personJobsBox" class="panel ask"><h2>Requests</h2><ul id="personJobs" class="list"></ul></div>
     <form id="personHost" class="panel ask" novalidate autocomplete="off"><h2>Hosting login</h2>
       <label for="hostServer">FTP server</label><input id="hostServer" maxlength="100" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="ftp.example.com">
@@ -270,8 +284,8 @@
       <div><h2>Keep this on your phone</h2><p id="installHow"></p><button id="installBtn" class="btn small" hidden>Install app</button></div>
     </div>
 </main>
-<script src="config.js?v=44"></script>
-<script src="desk.js?v=44"></script>
-<script src="portal.js?v=44"></script>
+<script src="config.js?v=45"></script>
+<script src="desk.js?v=45"></script>
+<script src="portal.js?v=45"></script>
 </body>
 </html>

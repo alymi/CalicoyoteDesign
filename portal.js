@@ -66,10 +66,10 @@
   const el = (t, c, x) => { const n = document.createElement(t); if (c) n.className = c; if (x) n.textContent = x; return n; };
 
   /* screens: the phone's own Back button works too */
-  const SCREENS = { home: "homeTitle", new: "newTitle", sent: "sentTitle", one: "oneTitle", agree: "agreeTitle", setup: "setupTitle", account: "accountTitle", biz: "bizTitle", person: "personTitle", mail: "mailTitle", desk: "deskTitle", job: "jobTitle", web: "webTitle" }, main = () => desk ? "desk" : "home";
+  const SCREENS = { home: "homeTitle", new: "newTitle", sent: "sentTitle", one: "oneTitle", agree: "agreeTitle", setup: "setupTitle", account: "accountTitle", care: "careTitle", biz: "bizTitle", person: "personTitle", mail: "mailTitle", desk: "deskTitle", job: "jobTitle", web: "webTitle" }, main = () => desk ? "desk" : "home";
   function show(name, push = true, id = null) {
     if (desk ? !["desk", "job", "person", "mail", "web"].includes(name) : ["desk", "job", "person", "web"].includes(name)) name = main(); // an old Back step from the other view
-    if (!agreed && ["new", "setup", "biz", "host"].includes(name)) name = "agree"; // nothing starts before they sign
+    if (!agreed && ["new", "setup", "biz", "care", "host"].includes(name)) name = "agree"; // nothing starts before they sign
     $("install").classList.toggle("away", name !== main());
     if (push) history.pushState({ name, id, from: Object.keys(SCREENS).find(s => !$(s).hidden) || "" }, "");
     $("gate").hidden = true; if (DEMO) $("demo").textContent = "Preview: nothing is sent";
@@ -82,7 +82,7 @@
     if (name === "web" && !desk?.web(id)) return show(main(), false);
     if (name === "biz") openBiz(); else clearTimeout(bizTimer);
     if (name === "new") { if (CATS[id]) useCat(id); drawPage(); }
-    if (name === "agree") loadAgreement(); if (name === "setup") setupStep("site"); $("hostPass").value = ""; if (name === "account") loadAccount(); if (name === "home") openCats(false);
+    if (name === "agree") loadAgreement(); if (name === "setup") setupStep("site"); if (name === "care") careStep(care?.signed ? "done" : care ? "marked" : "ask"); $("hostPass").value = ""; if (name === "account") loadAccount(); if (name === "home") openCats(false);
     scrollTo(0, 0); $(SCREENS[name]).focus({ preventScroll: true }); $("site").classList.toggle("away", name === "account"); const head = $(SCREENS[name]).textContent.trim(); document.title = cfg.studio + (head && name !== "home" ? ": " + head : "");
   }
   /* messages: one conversation; the client sees theirs, the studio opens one per client */
@@ -128,7 +128,7 @@
   addEventListener("popstate", e => { if (session) show(e.state?.name || main(), false, e.state?.id); });
   const goHome = () => { history.replaceState({ name: main() }, ""); show(main(), false); desk ? desk.load() : loadList(); };
   $("homeBtn").onclick = goHome;
-  $("back").onclick = () => { const s = history.state || {}; ["person", "job", "account", "web"].includes(s.from) && (desk || ["biz", "agree"].includes(s.name)) ? history.back() : goHome(); }; // one step back between linked screens
+  $("back").onclick = () => { const s = history.state || {}; ["person", "job", "account", "web"].includes(s.from) && (desk || ["biz", "care", "agree"].includes(s.name)) ? history.back() : goHome(); }; // one step back between linked screens
   const openCats = on => { $("cats").hidden = !on; $("newBtn").setAttribute("aria-expanded", on); };
   $("newBtn").onclick = () => agreed ? openCats($("cats").hidden) : show("agree");
   $("another").onclick = () => { goHome(); openCats(true); };
@@ -157,7 +157,7 @@
   $("actingLeave").onclick = leaveThem;
   // The same screens they see, but some buttons are the client's own word: they show under pink glass (portal.css has the same list) and do nothing. The backend refuses them too.
   const WHY = [["#agreeForm button.btn", "Only they can sign. A signature has to be their own."], ["#good", "Only they can approve the work."], ["#noteBtn, #noteSend", "A note here would be in their name. To write as yourself, press Leave, then Messages."], ["#mailSend", "This would be sent in their name. To write as yourself, press Leave, then Messages."],
-    ["#setupNext, #setupSkip, #setupForm button", "Only they can answer this. You can connect their website in Admin View."], ["#meOut", "This would sign them out everywhere."], ["#meDelete", "Only they can delete their own account here. To remove a client yourself, press Leave, then Remove this client."], ["#signOut", "This is their sign out. Press Leave to go back to Admin View."]];
+    ["#setupNext, #setupSkip, #setupForm button", "Only they can answer this. You can connect their website in Admin View."], ["#careNext, #careSkip", "Only they can answer this."], ["#meOut", "This would sign them out everywhere."], ["#meDelete", "Only they can delete their own account here. To remove a client yourself, press Leave, then Remove this client."], ["#signOut", "This is their sign out. Press Leave to go back to Admin View."]];
   const THEIRS = WHY.map(x => x[0]).join(", ");
   let whyFor = null;
   const hideWhy = () => { clearTimeout(actingTimer); whyFor?.removeAttribute("aria-describedby"); whyFor = null; $("why").hidden = true; };
@@ -193,6 +193,7 @@
       if (accountFor !== key || !$("meForm").contains(document.activeElement)) { $("meName").value = r.name; $("mePhone").value = r.phone; $("meHealth").checked = !!r.health; healthNote(); } accountFor = key; $("meSave").disabled = false;
       $("meEmails").textContent = r.emails.join(", "); if (r.emails.length > 1) $("meDeleteText").textContent += " It also removes it for everyone who signs in here: " + r.emails.join(", ") + "."; $("meSite").textContent = r.site ? r.site.replace(/^https?:\/\//, "") : setup.site ? setup.site + " (being connected)" : "Not set up yet"; $("meSetup").hidden = !!r.site; hosting = r.hosting || null; $("meHostText").textContent = hostingSays(); $("meHostText").hidden = !hosting; drawSetupBtn();
       const have = Object.keys(r.business.saved).length; $("meBizText").textContent = have ? r.business.saved.name || "Your details are saved." : "Phone, hours, services and more, so your website stays right.";
+      care = r.form || null; $("meCareBox").hidden = !r.health; $("meCareText").textContent = care?.signed ? care.url.replace("https://", "") : care ? "One question left." : "Your website can have a button that opens it."; $("meCare").textContent = care?.signed ? "Change it" : care ? "Answer it" : "Add my patient form";
       $("meAgree").hidden = !r.signed; if (r.signed) $("meSigned").textContent = `Signed by ${r.signed.name} on ${day(r.signed.at)}`;
     } catch { $("meMsg").textContent = "Couldn't load your account. Please try again in a minute."; }
   }
@@ -200,9 +201,43 @@
   $("meForm").addEventListener("submit", async e => {
     e.preventDefault(); const name = $("meName").value.trim(), phone = $("mePhone").value.trim(), bad = unsafe(name); if (bad) return void ($("meMsg").textContent = bad);
     if (phone && !/^[\d\s()+.x-]{7,30}$/i.test(phone)) return void ($("meMsg").textContent = "Please check the phone number.");
-    $("meSave").disabled = true; let t = "Saved."; try { const r = await call({ action: "profile", name, phone, health: $("meHealth").checked }); if (!r.ok) throw 0; } catch { t = "That didn't save. Please try again in a minute."; } $("meMsg").textContent = t; $("meSave").disabled = false;
+    $("meSave").disabled = true; let t = "Saved."; try { const r = await call({ action: "profile", name, phone, health: $("meHealth").checked }); if (!r.ok) throw 0; $("meCareBox").hidden = !$("meHealth").checked; } catch { t = "That didn't save. Please try again in a minute."; } $("meMsg").textContent = t; $("meSave").disabled = false;
+    if (t === "Saved." && $("meHealth").checked && !care && !acting && !$("account").hidden) { await loadAccount(); if (!care?.signed) show("care"); }
   });
   $("meSetup").onclick = () => show("setup"); $("meBiz").onclick = () => show("biz");
+
+  /* HIPAA websites: their patient form. One question at a time. The portal reads only the form's public page, never their JotForm account. */
+  const JOT = "https://www.jotform.com/", DATA = JOT + "myaccount/data";
+  const CARE = {
+    ask: { title: "Do you have a patient form?", text: "If you made it with JotForm, paste its link here.", url: true, steps: ["Open JotForm and press Edit Form on your form.", "Press Publish at the top.", "Press Copy Link, then paste it here."], pics: "help/401-where-to-find-my-form-url/", next: "Next", skip: "I don't have one" },
+    marked: { title: "I found your form!", text: "JotForm marks it as a HIPAA form. Did you also sign JotForm's HIPAA agreement? They call it a BAA.", next: "Yes, I signed it", skip: "No, or I'm not sure" },
+    sign: { title: "Sign it in JotForm", text: "It takes a few minutes, and only you can sign it.", steps: ["Press the button below. It opens your Data page in JotForm.", "Press Sign BAA. If it says View BAA, you already signed.", "Fill it in and press Submit.", "Come back here and press I signed it."], open: "Open JotForm", pics: "help/501-how-to-receive-the-baa-for-my-hipaa-account", next: "I signed it", skip: "I'll do it later" },
+    plain: { title: "Turn on HIPAA first", text: "JotForm doesn't mark this form as a HIPAA form yet, so please don't use it for patients.", steps: ["Press the button below. It opens your Data page in JotForm.", "Press Enable HIPAA Compliance and follow its steps. It needs JotForm's Gold plan.", "Press Sign BAA, fill it in and press Submit.", "Copy your form's link again. It may have changed.", "Come back here and paste it."], open: "Open JotForm", pics: "help/500-how-to-enable-hipaa-compliance", next: "Paste my link again", skip: "I'll do it later" },
+    done: { title: "Your form is ready!", text: "Do you want a button on your website that opens it? You choose the spot, and you see it before it goes live.", next: "Yes, add a button", skip: "Not now" } };
+  let care = null, careAt = "ask", careBusy = false;
+  function careStep(at) {
+    careAt = at; const w = CARE[at]; $("careTitle").textContent = w.title; $("careText").textContent = w.text; $("careUrl").hidden = !w.url; if (w.url) $("careUrl").value = ""; $("careMsg").textContent = "";
+    $("careSteps").hidden = !w.steps; $("careSteps").replaceChildren(...(w.steps || []).map(x => el("li", "", x)));
+    $("careOpen").hidden = !w.open; $("careOpen").textContent = w.open || ""; $("careOpen").href = DATA; $("carePics").hidden = !w.pics; $("carePics").href = JOT + (w.pics || "");
+    $("careNext").textContent = w.next; $("careSkip").textContent = w.skip; if (!$("care").hidden) { scrollTo(0, 0); $("careTitle").focus({ preventScroll: true }); }
+  }
+  async function tellCare(body) {
+    if (careBusy) return; careBusy = true; $("careMsg").textContent = ""; $("careNext").disabled = true;
+    try {
+      const r = await call({ action: "form", ...body }), says = { address: "That isn't a JotForm form link. If you use something else, send me a message and I'll help.", calendly: "Calendly can't be used for patients. Send me a message, and I'll help you with Acuity instead.", busy: "That's a lot of tries. Please send me a message instead.", health: "Please tick the HIPAA box in My account first." }[r.error];
+      if (says) $("careMsg").textContent = says; else if (!r.ok) throw 0;
+      else if (r.state === "closed") $("careMsg").textContent = "That form doesn't open. Please check the link, and that the form is turned on in JotForm.";
+      else { if (r.url) care = { url: r.url, signed: r.state === "done" }; careStep(r.state); }
+    } catch { $("careMsg").textContent = "That didn't go through. Please try again in a minute."; }
+    careBusy = false; $("careNext").disabled = false;
+  }
+  $("meCare").onclick = () => { show("care"); if (care?.signed) careStep("ask"); };
+  $("careSkip").onclick = () => careAt === "marked" ? careStep("sign") : show("account");
+  $("careForm").addEventListener("submit", e => {
+    e.preventDefault(); if (careAt === "plain") return careStep("ask"); if (careAt === "marked" || careAt === "sign") return void tellCare({ signed: true });
+    if (careAt === "ask") { const url = $("careUrl").value.trim(); if (!url) { $("careMsg").textContent = "Please paste the link to your form."; return $("careUrl").focus(); } return void tellCare({ url }); }
+    show("new", true, "add"); $("details").value = "Please add a button here that opens my patient form: " + care.url; keepDraft(); // an ordinary request, which they place and send themselves
+  });
 
   /* My business: public facts. The helper only suggests; nothing is kept until they press Save. */
   const BIZ = ["name", "about", "phone", "email", "address", "hours", "services", "team", "social"], bizLabel = k => document.querySelector(`label[for="biz-${k}"]`).firstChild.textContent.trim(), squash = s => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
